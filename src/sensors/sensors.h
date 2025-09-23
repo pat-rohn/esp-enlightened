@@ -1,4 +1,8 @@
 
+#define DISABLE_SCD40 TRUE
+// save size
+#define DISABLE_SOME_SENSORS TRUE
+
 #include <vector>
 #include <Arduino.h>
 #include <map>
@@ -37,14 +41,18 @@ namespace sensor
 
     bool sensorsInit(int serialRX, int serialTX, int oneWirePin);
     void findAndInitSensors();
+#if DISABLE_SOME_SENSORS
     void findAndInitMHZ19();
+#endif
     std::map<String, SensorData> getValues();
     std::array<SensorData, 3> getBME280();
     std::array<SensorData, 3> getDHT22();
     std::array<SensorData, 3> getEnv();
+#if DISABLE_SOME_SENSORS
     std::array<SensorData, 3> getMHZ19();
     std::array<SensorData, 3> getSCD30();
     std::array<SensorData, 3> getSCD40();
+#endif
     std::array<SensorData, 3> getWaterValues();
     std::array<SensorData, 3> getWindValues();
     std::array<SensorData, 3> getDS18B20Values();
