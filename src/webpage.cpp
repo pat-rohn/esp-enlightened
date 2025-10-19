@@ -154,7 +154,7 @@ namespace webpage
                     String input = "";
                     for (int i = 0; i < params; i++)
                     {
-                      AsyncWebParameter *p = request->getParam(i);
+                      const AsyncWebParameter *p = request->getParam(i);
                       if (p->isPost())
                       {
                         Serial.printf("_PUT[%s]: %s\n", p->name().c_str(), p->value().c_str());
@@ -204,7 +204,7 @@ namespace webpage
                   String input = "";
                   for (int i = 0; i < params; i++)
                   {
-                    AsyncWebParameter *p = request->getParam(i);
+                    const AsyncWebParameter *p = request->getParam(i);
                     if (p->isPost())
                     {
                       Serial.printf("_POST[%s]: %s\n", p->name().c_str(), p->value().c_str());
@@ -230,7 +230,7 @@ namespace webpage
                   String input = "";
                   for (int i = 0; i < params; i++)
                   {
-                    AsyncWebParameter *p = request->getParam(i);
+                    const AsyncWebParameter *p = request->getParam(i);
                       if (p->isPost())
                     {
                         Serial.printf("_PUT[%s]: %s\n", p->name().c_str(), p->value().c_str());
@@ -277,7 +277,7 @@ namespace webpage
     m_Server.on("/", HTTP_GET, [](AsyncWebServerRequest *request)
                 { 
                   Serial.println("get web page");
-                  request->send_P(200, "text/html", index_html, processor); });
+                  request->send(200, "text/html", index_html, processor); });
 
     // Restart
     m_Server.on("/restart", HTTP_GET, [](AsyncWebServerRequest *request)
