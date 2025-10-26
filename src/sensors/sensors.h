@@ -34,7 +34,7 @@ namespace sensor
         }
     };
 
-    bool sensorsInit(int serialRX, int serialTX, int oneWirePin);
+    bool sensorsInit(int serialRX, int serialTX, int oneWirePin, bool isRetry = false);
     void findAndInitSensors();
 #if USE_ALL_SENSORS
     void findAndInitMHZ19();

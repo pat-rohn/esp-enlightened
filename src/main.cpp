@@ -519,7 +519,7 @@ void loop()
   {
     hasSensors = sensor::sensorsInit(
         configman::getConfig().SerialRX, configman::getConfig().SerialTX,
-        configman::getConfig().OneWirePin);
+        configman::getConfig().OneWirePin, true);
     if (!hasSensors && logger != nullptr)
     {
       logger->logMessage("No sensors found");

@@ -18,7 +18,7 @@ namespace one_wire
         sensors = DallasTemperature(&oneWire);
         sensors.begin();
         numberOfDevices = sensors.getDeviceCount();
-        if (numberOfDevices > 0)
+        if (sensors.getDeviceCount() > 0 || sensors.getDS18Count())
         {
             Serial.print("ONE WIRE: Found ");
             Serial.print(numberOfDevices, DEC);
@@ -27,11 +27,30 @@ namespace one_wire
         }
 
         Serial.print("ONE WIRE: error - no devies found\n");
-        
+
         return false;
     }
-    
-    std::vector<float>  getTemperatures()
+
+    bool retryInit()
+    {
+        sensors.requestTemperatures(); // Send the command to get temperatures
+        Serial.println("DONE");
+        float tempC = sensors.getTempCByIndex(0);
+
+        if (tempC != DEVICE_DISCONNECTED_C)
+        {
+            Serial.print("Temperature for the device 1 (index 0) is: ");
+            Serial.println(tempC);
+            return true;
+        }
+        else
+        {
+            Serial.println("Error: Could not read temperature data");
+        }
+        return false;
+    }
+
+    std::vector<float> getTemperatures()
     {
         Serial.print("Read temperature of One Wire ... \n ");
         std::vector<float> temps;

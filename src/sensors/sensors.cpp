@@ -60,7 +60,7 @@ namespace sensor
 
     SoftwareSerial MySerial;
 
-    bool sensorsInit(int serialRX, int serialTX, int oneWirePin)
+    bool sensorsInit(int serialRX, int serialTX, int oneWirePin, bool isRetry /* = false*/)
     {
         Serial.println("Sensors init.");
         configman::Configuration config = configman::readConfig();
@@ -106,7 +106,11 @@ namespace sensor
 
         if (oneWirePin > 0)
         {
-            if (one_wire::init(oneWirePin))
+            if (!isRetry && one_wire::init(oneWirePin)){
+                m_SensorTypes.insert(SensorType::ds18b20);
+                m_Description = m_Description + "Temperature;";
+            }
+            else if (one_wire::retryInit())
             {
                 m_SensorTypes.insert(SensorType::ds18b20);
                 m_Description = m_Description + "Temperature;";
