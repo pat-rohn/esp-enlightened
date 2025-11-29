@@ -17,6 +17,7 @@ namespace webpage
   std::atomic<bool> *m_RestartTriggered;
   std::atomic<bool> *m_ButtonPressed1;
   std::atomic<bool> *m_ButtonPressed2;
+  String postBody;
 
   const char index_html[] PROGMEM = R"rawliteral(
 <!DOCTYPE HTML>
@@ -126,6 +127,14 @@ namespace webpage
                   response->addHeader("Access-Control-Allow-Methods", "GET, OPTIONS, POST, PUT");
                   response->addHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, Accept, Accept-Language, X-Authorization");
                   request->send(response); });
+    m_Server.on("/values", HTTP_OPTIONS, [](AsyncWebServerRequest *request)
+                {
+                  AsyncWebServerResponse *response = request->beginResponse(200, "text/plain", "");
+                  response->addHeader("Content-type", "text/plain");
+                  response->addHeader("Access-Control-Allow-Origin", "*");
+                  response->addHeader("Access-Control-Allow-Methods", "GET, OPTIONS, POST, PUT");
+                  response->addHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, Accept, Accept-Language, X-Authorization");
+                  request->send(response); });
     m_Server.on("/api/led", HTTP_GET, [](AsyncWebServerRequest *request)
                 {
                   String answer = m_LedService->get();
@@ -201,7 +210,11 @@ namespace webpage
                 {
                   int params = request->params();
                   Serial.printf("%d params sent in\n", params);
+
+                  Serial.println(postBody);
+                  postBody = "";  // reset buffer
                   String input = "";
+                  
                   for (int i = 0; i < params; i++)
                   {
                     const AsyncWebParameter *p = request->getParam(i);
@@ -221,7 +234,21 @@ namespace webpage
                   response->addHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, Accept, Accept-Language, X-Authorization");
                   request->send(response);
                   Serial.println("restart triggered");
-                  m_RestartTriggered->store(true); });
+                  m_RestartTriggered->store(true); 
+                },
+                NULL,
+                [](AsyncWebServerRequest *request, uint8_t *data,
+                size_t len, size_t index, size_t total) {
+
+                  if (index == 0) postBody = "";     // reset at start
+                  postBody += String((char*)data).substring(0, len);
+
+                  if (index + len == total) 
+                  {
+                      Serial.println("Body fully received.");
+                  }
+                }
+              );
     /// Config PUT (no restart)
     m_Server.on("/api/config", HTTP_PUT, [](AsyncWebServerRequest *request)
                 { 
@@ -273,6 +300,21 @@ namespace webpage
                 response->addHeader("Access-Control-Allow-Methods", "GET, OPTIONS, POST, PUT");
                 response->addHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, Accept, Accept-Language, X-Authorization");
                 request->send(response); });
+    // Sensor Values
+    m_Server.on("/values", HTTP_GET, [](AsyncWebServerRequest *request)
+                { 
+                auto hoursAndMinutes = m_TimeHelper->getHoursAndMinutes();
+                int weekday = m_TimeHelper->getWeekDay();
+                String answer = String(hoursAndMinutes.first) + ":" + String(hoursAndMinutes.second) 
+                  + " (weekday " + String(weekday) + ")";
+                Serial.println("get time " + answer);
+                AsyncWebServerResponse *response = request->beginResponse(200, "text/plain", answer);
+                response->addHeader("Content-type", "text/plain");
+                response->addHeader("Access-Control-Allow-Origin", "*");
+                response->addHeader("Access-Control-Allow-Methods", "GET, OPTIONS, POST, PUT");
+                response->addHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, Accept, Accept-Language, X-Authorization");
+                request->send(response); });
+
 
     m_Server.on("/", HTTP_GET, [](AsyncWebServerRequest *request)
                 {
@@ -315,6 +357,11 @@ namespace webpage
     m_Server.onNotFound([](AsyncWebServerRequest *req)
                         { req->send(404); });
     m_Server.begin();
+  }
+
+  void updateValueHTML(const String &var)
+  {
+    
   }
 
   String CWebPage::processor(const String &var)

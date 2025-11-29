@@ -44,7 +44,7 @@ public:
         }
 
         Serial.println("DHT: No response received");
-        return true;
+        return false;
     }
 
     std::pair<float, float> read()

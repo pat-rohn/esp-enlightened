@@ -170,7 +170,6 @@ void LedStrip::pulseMode()
             if (m_Factor > m_PulseMode.UpperLimit)
             {
                 m_PulseMode.IsIncreasing = false;
-                Serial.println("Decrease");
             }
         }
         else
@@ -179,7 +178,6 @@ void LedStrip::pulseMode()
             if (m_Factor < m_PulseMode.LowerLimit)
             {
                 m_PulseMode.IsIncreasing = true;
-                Serial.println("Increase");
             }
         }
 

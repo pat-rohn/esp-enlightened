@@ -355,8 +355,8 @@ void setup()
   {
     Serial.println("reset WiFi");
     auto config = configman::readConfig();
-    config.WiFiName = String("Enlightened");
-    config.WiFiPassword = String("enlighten-me");
+    config.WiFiName = String("Zyxel_1FAD");
+    config.WiFiPassword = String("dxrb4n3ix3a3my8f");
     config.IsOfflineMode = false; // if true it creates access-point
     // config.IsConfigured = false;
     config.ShowWebpage = true;
@@ -388,7 +388,7 @@ void setup()
   }
   else
   {
-    createAccesPoint();
+    //createAccesPoint();
   }
 
   configureDevice();
@@ -422,7 +422,10 @@ void setup()
     lastUpdate = millis() - configman::getConfig().MeasureInterval;
   }
 
-  webPage->beginServer();
+  if (configman::getConfig().ShowWebpage)
+  {
+    webPage->beginServer();
+  }
 
   digitalWrite(LED_BUILTIN, kLEDOFF);
   if (configman::getConfig().NumberOfLEDs > 0)
