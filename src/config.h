@@ -112,6 +112,17 @@ namespace configman
         bool UseMQTT;
         String MQTTTopic;
         int MQTTPort;
+        bool UseLoRaWAN;
+        String LoRaWANDevEUI;
+        String LoRaWANAppEUI;
+        String LoRaWANAppKey;
+        String LoRaWANFrequencyPlan;
+        int LoRaWANNSSPin;
+        int LoRaWANRSTPin;
+        int LoRaWANDIO0Pin;
+        int LoRaWANDIO1Pin;
+        int LoRaWANDIO2Pin;
+        int LoRaWANTransmitInterval;
         SunriseSettings AlarmSettings;
         Light LightLow;
         Light LightMedium;

@@ -1,0 +1,91 @@
+{
+  "IsConfigured": true,
+  "ServerAddress": "192.168.1.100:8080",
+  "SensorID": "MyESP32Sensor",
+  "WiFiName": "MyWiFiNetwork",
+  "WiFiPassword": "MyWiFiPassword",
+  "FindSensors": true,
+  "IsOfflineMode": false,
+  "ShowWebpage": true,
+  
+  "DhtPin": 4,
+  "SerialRX": -1,
+  "SerialTX": -1,
+  "WindSensorPin": -1,
+  "RainfallSensorPin": -1,
+  "LEDPin": -1,
+  "OneWirePin": -1,
+  "Button1": -1,
+  "Button2": -1,
+  "Button2GetURL": "http://192.168.1.125/relay/0?turn=toggle",
+  "NumberOfLEDs": -1,
+  
+  "UseMQTT": false,
+  "MQTTTopic": "/myplace/myroom/",
+  "MQTTPort": 1883,
+  
+  "UseLoRaWAN": true,
+  "LoRaWANDevEUI": "70B3D57ED005A1B2",
+  "LoRaWANAppEUI": "0000000000000000",
+  "LoRaWANAppKey": "5A6E5F4D3C2B1A0908070605040302A1",
+  "LoRaWANFrequencyPlan": "EU868",
+  "LoRaWANNSSPin": 18,
+  "LoRaWANRSTPin": 14,
+  "LoRaWANDIO0Pin": 26,
+  "LoRaWANDIO1Pin": 33,
+  "LoRaWANDIO2Pin": 32,
+  "LoRaWANTransmitInterval": 600,
+  
+  "DeepSleepTime": -1,
+  "BufferedValues": 3,
+  "MeasureInterval": 30,
+  
+  "LightLow": {
+    "Red": 32,
+    "Green": 4,
+    "Blue": 0
+  },
+  "LightMedium": {
+    "Red": 64,
+    "Green": 32,
+    "Blue": 4
+  },
+  "LightHigh": {
+    "Red": 128,
+    "Green": 64,
+    "Blue": 24
+  },
+  
+  "SunriseSettings": {
+    "IsActivated": false,
+    "SunriseLightTime": 20.0,
+    "Monday": {
+      "IsActive": false,
+      "AlarmTime": "8:30"
+    },
+    "Tuesday": {
+      "IsActive": false,
+      "AlarmTime": "8:30"
+    },
+    "Wednesday": {
+      "IsActive": false,
+      "AlarmTime": "8:30"
+    },
+    "Thursday": {
+      "IsActive": false,
+      "AlarmTime": "8:30"
+    },
+    "Friday": {
+      "IsActive": false,
+      "AlarmTime": "8:30"
+    },
+    "Saturday": {
+      "IsActive": false,
+      "AlarmTime": "8:30"
+    },
+    "Sunday": {
+      "IsActive": false,
+      "AlarmTime": "8:30"
+    }
+  }
+}

@@ -38,6 +38,7 @@ uint8_t kLEDOFF = 0x0;
 #include "webpage.h"
 #include "led/sunrise_alarm.h"
 #include "mqtt_events.h"
+#include "lorawan_service.h"
 
 CTimeHelper *timeHelper = new CTimeHelper();
 
@@ -57,6 +58,8 @@ WiFiClient wifiClient;
 MqttClient *mqttClient;
 
 bool hasSensors = false;
+bool lorawanInitialized = false;
+unsigned long lastLoRaWANSend = 0;
 
 IPAddress local_IP(192, 168, 4, 1);
 IPAddress subnet(255, 255, 0, 0);
@@ -432,6 +435,35 @@ void setup()
 
   webPage->beginServer();
 
+  // Initialize LoRaWAN if enabled
+  if (configman::getConfig().UseLoRaWAN)
+  {
+    Serial.println("Initializing LoRaWAN...");
+    lorawanInitialized = lorawan::init(
+        configman::getConfig().LoRaWANDevEUI,
+        configman::getConfig().LoRaWANAppEUI,
+        configman::getConfig().LoRaWANAppKey,
+        configman::getConfig().LoRaWANFrequencyPlan,
+        configman::getConfig().LoRaWANNSSPin,
+        configman::getConfig().LoRaWANRSTPin,
+        configman::getConfig().LoRaWANDIO0Pin,
+        configman::getConfig().LoRaWANDIO1Pin,
+        configman::getConfig().LoRaWANDIO2Pin);
+
+    if (lorawanInitialized)
+    {
+      Serial.println("LoRaWAN initialized successfully");
+      String loraMsg = "LoRaWAN enabled - DevEUI: " + configman::getConfig().LoRaWANDevEUI;
+      logger->logMessage(loraMsg);
+    }
+    else
+    {
+      Serial.println("LoRaWAN initialization failed: " + lorawan::getLastError());
+      String loraErrMsg = "LoRaWAN init failed: " + lorawan::getLastError();
+      logger->logMessage(loraErrMsg);
+    }
+  }
+
   digitalWrite(LED_BUILTIN, kLEDOFF);
   if (configman::getConfig().NumberOfLEDs > 0)
   {
@@ -526,6 +558,13 @@ void loop()
   // maybe the related to this? https://github.com/espressif/arduino-esp32/issues/2493
   vTaskDelay(pdMS_TO_TICKS(1));
 #endif
+
+  // Process LoRaWAN events
+  if (lorawanInitialized)
+  {
+    lorawan::process();
+  }
+
   handleButtons(sunriseAlarm, ledStrip);
   handleMQTT();
 
@@ -610,6 +649,28 @@ void loop()
         esp_deep_sleep_start();
       }
 #endif
+    }
+
+    // Send sensor data via LoRaWAN if enabled and joined
+    if (lorawanInitialized && lorawan::isJoined())
+    {
+      unsigned long currentTime = millis();
+      unsigned long transmitInterval = configman::getConfig().LoRaWANTransmitInterval * 1000;
+      
+      if (currentTime - lastLoRaWANSend >= transmitInterval)
+      {
+        Serial.println("Sending sensor data via LoRaWAN...");
+        auto sensorValues = sensor::getValues();
+        if (lorawan::sendSensorData(sensorValues))
+        {
+          Serial.println("LoRaWAN data queued for transmission");
+          lastLoRaWANSend = currentTime;
+        }
+        else
+        {
+          Serial.println("Failed to send LoRaWAN data");
+        }
+      }
     }
   }
 

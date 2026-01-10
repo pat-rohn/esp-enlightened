@@ -39,6 +39,17 @@ namespace configman
                                                            UseMQTT(c->UseMQTT),
                                                            MQTTTopic(c->MQTTTopic),
                                                            MQTTPort(c->MQTTPort),
+                                                           UseLoRaWAN(c->UseLoRaWAN),
+                                                           LoRaWANDevEUI(c->LoRaWANDevEUI),
+                                                           LoRaWANAppEUI(c->LoRaWANAppEUI),
+                                                           LoRaWANAppKey(c->LoRaWANAppKey),
+                                                           LoRaWANFrequencyPlan(c->LoRaWANFrequencyPlan),
+                                                           LoRaWANNSSPin(c->LoRaWANNSSPin),
+                                                           LoRaWANRSTPin(c->LoRaWANRSTPin),
+                                                           LoRaWANDIO0Pin(c->LoRaWANDIO0Pin),
+                                                           LoRaWANDIO1Pin(c->LoRaWANDIO1Pin),
+                                                           LoRaWANDIO2Pin(c->LoRaWANDIO2Pin),
+                                                           LoRaWANTransmitInterval(c->LoRaWANTransmitInterval),
                                                            AlarmSettings(SunriseSettings(c->AlarmSettings)),
                                                            DeepSleepTime(c->DeepSleepTime),
                                                            BufferedValues(c->BufferedValues),
@@ -67,6 +78,17 @@ namespace configman
                                      UseMQTT(false),
                                      MQTTTopic(""),
                                      MQTTPort(1883),
+                                     UseLoRaWAN(false),
+                                     LoRaWANDevEUI(""),
+                                     LoRaWANAppEUI(""),
+                                     LoRaWANAppKey(""),
+                                     LoRaWANFrequencyPlan("EU868"),
+                                     LoRaWANNSSPin(-1),
+                                     LoRaWANRSTPin(-1),
+                                     LoRaWANDIO0Pin(-1),
+                                     LoRaWANDIO1Pin(-1),
+                                     LoRaWANDIO2Pin(-1),
+                                     LoRaWANTransmitInterval(600),
                                      AlarmSettings(),
                                      DeepSleepTime(-1),
                                      BufferedValues(3),
@@ -293,6 +315,17 @@ namespace configman
         doc["UseMQTT"] = config->UseMQTT;
         doc["MQTTTopic"] = config->MQTTTopic;
         doc["MQTTPort"] = config->MQTTPort;
+        doc["UseLoRaWAN"] = config->UseLoRaWAN;
+        doc["LoRaWANDevEUI"] = config->LoRaWANDevEUI;
+        doc["LoRaWANAppEUI"] = config->LoRaWANAppEUI;
+        doc["LoRaWANAppKey"] = config->LoRaWANAppKey;
+        doc["LoRaWANFrequencyPlan"] = config->LoRaWANFrequencyPlan;
+        doc["LoRaWANNSSPin"] = config->LoRaWANNSSPin;
+        doc["LoRaWANRSTPin"] = config->LoRaWANRSTPin;
+        doc["LoRaWANDIO0Pin"] = config->LoRaWANDIO0Pin;
+        doc["LoRaWANDIO1Pin"] = config->LoRaWANDIO1Pin;
+        doc["LoRaWANDIO2Pin"] = config->LoRaWANDIO2Pin;
+        doc["LoRaWANTransmitInterval"] = config->LoRaWANTransmitInterval;
         doc["DeepSleepTime"] = config->DeepSleepTime;
         doc["BufferedValues"] = config->BufferedValues;
         doc["MeasureInterval"] = config->MeasureInterval;
@@ -475,6 +508,37 @@ namespace configman
             res.second.UseMQTT = doc["UseMQTT"];
             res.second.MQTTPort = doc["MQTTPort"];
             res.second.MQTTTopic = doc["MQTTTopic"].as<String>();
+        }
+
+        JsonVariant UseLoRaWAN = doc["UseLoRaWAN"];
+        if (UseLoRaWAN.isNull())
+        {
+            Serial.println("UseLoRaWAN did not exist");
+            res.second.UseLoRaWAN = false;
+            res.second.LoRaWANDevEUI = "";
+            res.second.LoRaWANAppEUI = "";
+            res.second.LoRaWANAppKey = "";
+            res.second.LoRaWANFrequencyPlan = "EU868";
+            res.second.LoRaWANNSSPin = -1;
+            res.second.LoRaWANRSTPin = -1;
+            res.second.LoRaWANDIO0Pin = -1;
+            res.second.LoRaWANDIO1Pin = -1;
+            res.second.LoRaWANDIO2Pin = -1;
+            res.second.LoRaWANTransmitInterval = 600;
+        }
+        else
+        {
+            res.second.UseLoRaWAN = doc["UseLoRaWAN"];
+            res.second.LoRaWANDevEUI = doc["LoRaWANDevEUI"].as<String>();
+            res.second.LoRaWANAppEUI = doc["LoRaWANAppEUI"].as<String>();
+            res.second.LoRaWANAppKey = doc["LoRaWANAppKey"].as<String>();
+            res.second.LoRaWANFrequencyPlan = doc["LoRaWANFrequencyPlan"].as<String>();
+            res.second.LoRaWANNSSPin = doc["LoRaWANNSSPin"];
+            res.second.LoRaWANRSTPin = doc["LoRaWANRSTPin"];
+            res.second.LoRaWANDIO0Pin = doc["LoRaWANDIO0Pin"];
+            res.second.LoRaWANDIO1Pin = doc["LoRaWANDIO1Pin"];
+            res.second.LoRaWANDIO2Pin = doc["LoRaWANDIO2Pin"];
+            res.second.LoRaWANTransmitInterval = doc["LoRaWANTransmitInterval"];
         }
 
         JsonVariant sunriseSettings = doc["SunriseSettings"];
