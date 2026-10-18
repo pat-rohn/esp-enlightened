@@ -46,33 +46,34 @@ namespace ts_mqtt
 
     bool CTimeseriesMQTT::reportHealth(const DeviceHealth &health)
     {
+        bool mqttReported = false;
         if (!m_Client->connected())
         {
             Serial.println("MQTT: Not connected for health report");
-            return false;
         }
-        JsonDocument doc;
-        doc["device"] = health.Device;
-        doc["boot_id"] = health.BootID;
-        doc["firmware_version"] = health.FirmwareVersion;
-        doc["uptime_seconds"] = health.UptimeSeconds;
-        doc["free_heap_bytes"] = health.FreeHeapBytes;
-        doc["wifi_rssi"] = health.WiFiRSSI;
-        doc["time_synced"] = health.TimeSynced;
-        doc["sensor_age_seconds"] = health.SensorAgeSeconds;
+        else
+        {
+            JsonDocument doc;
+            doc["device"] = health.Device;
+            doc["boot_id"] = health.BootID;
+            doc["firmware_version"] = health.FirmwareVersion;
+            doc["uptime_seconds"] = health.UptimeSeconds;
+            doc["free_heap_bytes"] = health.FreeHeapBytes;
+            doc["wifi_rssi"] = health.WiFiRSSI;
+            doc["time_synced"] = health.TimeSynced;
+            doc["sensor_age_seconds"] = health.SensorAgeSeconds;
 
-        const String topic = "iotedge/" + health.Device + "/health";
-        if (!publishJson(m_Client, topic, doc))
-        {
-            return false;
+            const String topic = "iotedge/" + health.Device + "/health";
+            mqttReported = publishJson(m_Client, topic, doc);
+            if (mqttReported)
+            {
+                m_Client->beginMessage("iotedge/" + health.Device + "/availability", true);
+                m_Client->print("online");
+                mqttReported = m_Client->endMessage() == 1 && publishDiscovery(health);
+            }
         }
-        m_Client->beginMessage("iotedge/" + health.Device + "/availability", true);
-        m_Client->print("online");
-        if (m_Client->endMessage() != 1)
-        {
-            return false;
-        }
-        return publishDiscovery(health);
+        const bool httpReported = CTimeseries::reportHealth(health);
+        return mqttReported || httpReported;
     }
 
     bool CTimeseriesMQTT::publishDiscovery(const DeviceHealth &health)
