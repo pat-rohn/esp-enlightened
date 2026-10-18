@@ -34,6 +34,7 @@ namespace ts_mqtt
         bool reportHealth(const DeviceHealth &health) override;
 
     private:
+        bool publishDiscovery(const DeviceHealth &health);
         String m_Topic;
         MqttClient *m_Client;
     };
