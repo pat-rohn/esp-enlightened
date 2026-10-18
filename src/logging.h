@@ -6,6 +6,15 @@
 
 namespace logging
 {
+    // Values match the server's log levels.
+    enum class Level : int
+    {
+        Debug = 0,
+        Info = 1,
+        Warning = 2,
+        Error = 3
+    };
+
     class CLogger
     {
 
@@ -13,7 +22,7 @@ namespace logging
         CLogger(const String& timeseriesAddress, const String& deviceID);
         virtual ~CLogger(){};
 
-        void logMessage(const String &msg);
+        void logMessage(const String &msg, Level level = Level::Info);
 
     public:
         bool m_IsOnline;

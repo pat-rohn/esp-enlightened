@@ -21,7 +21,7 @@ namespace logging
         Serial.printf("[INFO] Server address %s\n", m_ServerAddress.c_str());
     }
 
-    void CLogger::logMessage(const String &msg)
+    void CLogger::logMessage(const String &msg, Level level)
     {
         if (!m_IsOnline)
         {
@@ -39,7 +39,7 @@ namespace logging
 
             tsEntry["Device"] = m_DeviceID;
             tsEntry["Text"] = msg;
-            tsEntry["Level"] = 2;
+            tsEntry["Level"] = static_cast<int>(level);
 
             String jsonString;
             serializeJson(doc, jsonString);

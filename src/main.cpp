@@ -293,6 +293,12 @@ void connectToMqtt()
       {
         Serial.print("MQTT connection failed! Error code = ");
         Serial.println(mqttClient->connectError());
+        static unsigned long lastMqttFailLog = 0;
+        if (logger != nullptr && (lastMqttFailLog == 0 || millis() - lastMqttFailLog > 300000UL))
+        {
+          lastMqttFailLog = millis();
+          logger->logMessage("MQTT connection to " + broker + " failed, error " + String(mqttClient->connectError()), logging::Level::Warning);
+        }
       }
       else
       {
@@ -566,7 +572,13 @@ void setup()
   {
     initMsg += " - Descr: " + desc;
   }
-  logger->logMessage(initMsg);
+  logger->logMessage(initMsg, logging::Level::Info);
+#ifdef ESP32
+  if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER)
+  {
+    logger->logMessage("Woke up from deep sleep", logging::Level::Info);
+  }
+#endif
 
 #ifdef ESP32
   if (configman::getConfig().DeepSleepTime > 0)
@@ -675,7 +687,7 @@ void loop()
         configman::getConfig().OneWirePin);
     if (!hasSensors && logger != nullptr)
     {
-      logger->logMessage("No sensors found");
+      logger->logMessage("No sensors found", logging::Level::Warning);
       nextInterval += 10000;
     }
   }
