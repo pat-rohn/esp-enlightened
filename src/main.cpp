@@ -102,6 +102,30 @@ std::map<String, float> sensorOffsets;
 
 unsigned long lastUpdate = millis();
 int valueCounter = 0;
+String bootID;
+unsigned long lastHealthReport = 0;
+constexpr unsigned long healthReportIntervalMs = 60000;
+
+void reportDeviceHealth()
+{
+  if (timeSeries == nullptr || configman::getConfig().IsOfflineMode)
+  {
+    return;
+  }
+  timeseries::DeviceHealth health;
+  health.Device = configman::getConfig().SensorID;
+  health.BootID = bootID;
+  health.FirmwareVersion = getFirmwareVersion();
+  health.UptimeSeconds = millis() / 1000;
+  health.FreeHeapBytes = ESP.getFreeHeap();
+  health.WiFiRSSI = WiFi.RSSI();
+  health.TimeSynced = timeHelper->isTimeSet();
+  health.SensorAgeSeconds = sensor::getCachedValuesAgeSeconds();
+  if (!timeSeries->reportHealth(health))
+  {
+    Serial.println("Health report failed");
+  }
+}
 
 // Announce the device on the local network [F2].
 //
@@ -390,6 +414,13 @@ void setup()
 {
   Serial.begin(115200);
   Serial.println("setup");
+  randomSeed(micros() ^ ESP.getFreeHeap());
+#ifdef ESP32
+  bootID = String(static_cast<uint32_t>(ESP.getEfuseMac()), HEX);
+#else
+  bootID = String(ESP.getChipId(), HEX);
+#endif
+  bootID += "-" + String(random(0x7fffffff), HEX);
   configman::begin();
 
   if (false)
@@ -487,6 +518,8 @@ void setup()
     if (timeSeries != nullptr)
     {
       timeSeries->initDevice(deviceDesc);
+      reportDeviceHealth();
+      lastHealthReport = millis();
     }
   }
 
@@ -684,6 +717,12 @@ void loop()
         return;
       }
     }
+  }
+
+  if (millis() - lastHealthReport >= healthReportIntervalMs)
+  {
+    reportDeviceHealth();
+    lastHealthReport = millis();
   }
 
   if (hasSensors)

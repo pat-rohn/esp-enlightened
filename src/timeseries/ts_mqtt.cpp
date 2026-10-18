@@ -35,4 +35,27 @@ namespace ts_mqtt
         Serial.printf("%s %s\n", topic.c_str(), val.c_str());
     }
 
+    bool CTimeseriesMQTT::reportHealth(const DeviceHealth &health)
+    {
+        if (!m_Client->connected())
+        {
+            Serial.println("MQTT: Not connected for health report");
+            return false;
+        }
+        JsonDocument doc;
+        doc["device"] = health.Device;
+        doc["boot_id"] = health.BootID;
+        doc["firmware_version"] = health.FirmwareVersion;
+        doc["uptime_seconds"] = health.UptimeSeconds;
+        doc["free_heap_bytes"] = health.FreeHeapBytes;
+        doc["wifi_rssi"] = health.WiFiRSSI;
+        doc["time_synced"] = health.TimeSynced;
+        doc["sensor_age_seconds"] = health.SensorAgeSeconds;
+
+        const String topic = "iotedge/" + health.Device + "/health";
+        m_Client->beginMessage(topic, true);
+        serializeJson(doc, *m_Client);
+        return m_Client->endMessage() == 1;
+    }
+
 }

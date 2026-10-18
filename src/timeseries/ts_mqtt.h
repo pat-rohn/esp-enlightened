@@ -31,6 +31,7 @@ namespace ts_mqtt
         virtual ~CTimeseriesMQTT(){};
 
         void newValue(const String &name, const double &value);
+        bool reportHealth(const DeviceHealth &health) override;
 
     private:
         String m_Topic;
