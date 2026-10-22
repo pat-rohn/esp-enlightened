@@ -289,6 +289,11 @@ void connectToMqtt()
       mqttClient->beginWill(availabilityTopic, 7, true, 1);
       mqttClient->print("offline");
       mqttClient->endWill();
+      // go-iotedge checks the ingest token as MQTT password (any username).
+      if (configman::getConfig().IngestToken.length() > 0)
+      {
+        mqttClient->setUsernamePassword(configman::getConfig().SensorID, configman::getConfig().IngestToken);
+      }
       if (!mqttClient->connect(broker.c_str(), configman::getConfig().MQTTPort))
       {
         Serial.print("MQTT connection failed! Error code = ");
@@ -329,10 +334,12 @@ void configureDevice()
     if (configman::getConfig().UseMQTT)
     {
       timeSeries = make_unique<ts_mqtt::CTimeseriesMQTT>(configman::getConfig().MQTTTopic, configman::getConfig().ServerAddress, timeHelper.get(), mqttClient.get(), configman::getConfig().SensorID);
+      timeSeries->setIngestToken(configman::getConfig().IngestToken);
     }
     else
     {
       timeSeries = make_unique<ts_http::CTimeseriesHttp>(configman::getConfig().ServerAddress, timeHelper.get());
+      timeSeries->setIngestToken(configman::getConfig().IngestToken);
     }
   }
 
@@ -470,6 +477,7 @@ void setup()
     configman::readConfig();
   }
   logger = make_unique<logging::CLogger>(configman::getConfig().ServerAddress, configman::getConfig().SensorID);
+  logger->setIngestToken(configman::getConfig().IngestToken);
 
   logger->m_IsOnline = !configman::getConfig().IsOfflineMode;
 

@@ -23,6 +23,8 @@ namespace logging
         virtual ~CLogger(){};
 
         void logMessage(const String &msg, Level level = Level::Info);
+        // Sent as "Authorization: Bearer" with every request; empty sends none.
+        void setIngestToken(const String &token) { m_IngestToken = token; }
 
     public:
         bool m_IsOnline;
@@ -33,6 +35,7 @@ namespace logging
     private:
         String m_ServerAddress;
         String m_DeviceID;
+        String m_IngestToken;
 
     };
 }

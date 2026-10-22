@@ -91,6 +91,8 @@ namespace timeseries
         virtual bool reportHealth(const DeviceHealth &health);
         // Registers the device over HTTP; MQTT devices use it too, as the server has no MQTT registration.
         virtual bool initDevice(const DeviceDesc &device);
+        // Sent as "Authorization: Bearer" with every request; empty sends none.
+        void setIngestToken(const String &token) { m_IngestToken = token; }
 
     protected:
         String convertValue(double value);
@@ -98,6 +100,7 @@ namespace timeseries
 
     protected:
         String m_ServerAddress;
+        String m_IngestToken;
         std::map<String, CTimeseriesData> m_Data;
         CTimeHelper *m_TimeHelper;
     };

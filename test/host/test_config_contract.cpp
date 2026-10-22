@@ -19,6 +19,8 @@ void test_an_explicit_empty_secret_clears_it();
 void test_redacted_output_omits_secrets_so_a_round_trip_keeps_them();
 void test_ingest_token_is_a_secret_like_the_api_token();
 void test_ingest_token_change_needs_a_restart();
+void test_no_ingest_token_sends_no_authorization();
+void test_ingest_token_is_sent_as_bearer();
 void test_strict_mode_refuses_a_wrong_typed_field();
 void test_lenient_mode_keeps_the_stored_value_for_a_wrong_typed_field();
 void test_a_body_that_is_not_an_object_is_refused();
@@ -129,6 +131,8 @@ int main()
   RUN_TEST(test_redacted_output_omits_secrets_so_a_round_trip_keeps_them);
   RUN_TEST(test_ingest_token_is_a_secret_like_the_api_token);
   RUN_TEST(test_ingest_token_change_needs_a_restart);
+  RUN_TEST(test_no_ingest_token_sends_no_authorization);
+  RUN_TEST(test_ingest_token_is_sent_as_bearer);
   RUN_TEST(test_strict_mode_refuses_a_wrong_typed_field);
   RUN_TEST(test_lenient_mode_keeps_the_stored_value_for_a_wrong_typed_field);
   RUN_TEST(test_a_body_that_is_not_an_object_is_refused);

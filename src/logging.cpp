@@ -2,6 +2,7 @@
 
 #include <ArduinoJson.h>
 #include <logging.h>
+#include "domain/ingest_auth.h"
 
 #ifdef ESP8266
 #include <ESP8266WiFi.h>
@@ -71,6 +72,11 @@ namespace logging
         Serial.printf("[LOG] Send message from %s to %s\n", m_DeviceID.c_str(), serverPath.c_str());
 
         http.begin(client, serverPath.c_str());
+        const String authorization = ingest_auth::authorizationHeader(m_IngestToken);
+        if (authorization.length() > 0)
+        {
+            http.addHeader("Authorization", authorization);
+        }
         Serial.println("Post data");
         int httpResponseCode = http.POST(root.c_str());
 

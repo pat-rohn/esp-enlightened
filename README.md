@@ -31,7 +31,7 @@ that does not match rather than guessing from a 404.
 | --- | --- | --- |
 | `GET` | `/` | The page. The one route a token never gates — a browser cannot put a header on a navigation |
 | `GET` | `/api/status` | Everything live: version, uptime, WiFi, time, light, alarm, cached sensor readings |
-| `GET` | `/api/config` | Stored configuration; secrets omitted, `HasWiFiPassword`/`HasApiToken` say whether one is set |
+| `GET` | `/api/config` | Stored configuration; secrets omitted, `HasWiFiPassword`/`HasApiToken`/`HasIngestToken` say whether one is set |
 | `PUT` | `/api/config` | **Partial**: absent keys keep their stored value. Answers with the stored document plus `RestartRequired` |
 | `POST` | `/api/led` | **Partial**: `{"Brightness":40}` leaves colour and mode alone |
 | `POST` | `/api/alarm/test?seconds=` | Runs a sunrise now without touching the schedule |
@@ -42,6 +42,12 @@ that does not match rather than guessing from a 404.
 `/restart` must carry `X-Authorization`, reads included. With no token the
 device is unprotected, which is what makes first-time setup over the access
 point work.
+
+**`IngestToken`** is a different secret: the shared token go-iotedge expects
+from devices when its `Security.IngestAuth` is `warn` or `enforce`. The device
+sends it as `Authorization: Bearer <token>` on every request to the server and
+as MQTT password (username = `SensorID`). Empty sends nothing, which is what a
+server with `IngestAuth` off expects. Changing it needs a restart.
 
 **Writes are partial**, so a client sends only what it is changing and cannot
 clobber fields it does not model. An absent secret keeps the stored one; an
