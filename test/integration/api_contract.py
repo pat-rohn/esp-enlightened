@@ -20,7 +20,7 @@ API_VERSION = 2
 # a PUT cannot clear what it could not disclose.
 REQUIRED_CONFIG_FIELDS = {
     "IsConfigured", "ServerAddress", "SensorID", "WiFiName",
-    "HasWiFiPassword", "HasApiToken",
+    "HasWiFiPassword", "HasApiToken", "HasIngestToken",
     "DhtPin", "SerialRX", "SerialTX", "AnalogSensorPin0", "AnalogSensorPin1",
     "WindSensorPin", "RainfallSensorPin", "LEDPin", "OneWirePin",
     "Button1", "Button2", "Button2GetURL", "NumberOfLEDs",
@@ -99,11 +99,11 @@ def check_config(config: dict[str, Any], description: str) -> None:
     missing = REQUIRED_CONFIG_FIELDS - config.keys()
     if missing:
         raise ContractFailure(f"{description}: missing fields: {', '.join(sorted(missing))}")
-    for secret in ("WiFiPassword", "ApiToken"):
+    for secret in ("WiFiPassword", "ApiToken", "IngestToken"):
         if secret in config:
             raise ContractFailure(
                 f"{description}: {secret} must be omitted, not returned")
-    for flag in ("HasWiFiPassword", "HasApiToken"):
+    for flag in ("HasWiFiPassword", "HasApiToken", "HasIngestToken"):
         if not isinstance(config[flag], bool):
             raise ContractFailure(f"{description}: {flag} must be a boolean")
 

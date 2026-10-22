@@ -705,12 +705,13 @@ const GROUPS = [
   ["Identity and network", ["SensorID", "WiFiName", "WiFiPassword", "ServerAddress",
     "IsConfigured", "IsOfflineMode", "ShowWebpage", "ApiToken"]],
   ["Light", ["NumberOfLEDs", "LEDPin", "Button1", "Button2", "Button2GetURL"]],
-  ["Telemetry", ["UseMQTT", "MQTTTopic", "MQTTPort", "MeasureInterval",
+  ["Telemetry", ["IngestToken", "UseMQTT", "MQTTTopic", "MQTTPort", "MeasureInterval",
     "BufferedValues", "DeepSleepTime"]],
   ["Sensors and pins", ["FindSensors", "DhtPin", "OneWirePin", "SerialRX", "SerialTX",
     "AnalogSensorPin0", "AnalogSensorPin1", "WindSensorPin", "RainfallSensorPin"]],
 ];
-const SECRETS = { WiFiPassword: "HasWiFiPassword", ApiToken: "HasApiToken" };
+const SECRETS = { WiFiPassword: "HasWiFiPassword", ApiToken: "HasApiToken",
+  IngestToken: "HasIngestToken" };
 let pendingConfig = {};
 
 function label(name) {

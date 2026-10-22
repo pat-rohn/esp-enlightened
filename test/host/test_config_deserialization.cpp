@@ -345,6 +345,51 @@ void test_redacted_output_omits_secrets_so_a_round_trip_keeps_them()
   TEST_ASSERT_EQUAL_STRING("stored-token", stored["ApiToken"].as<const char *>());
 }
 
+// The ingest token authenticates the device at go-iotedge (HTTP bearer, MQTT
+// password). It is a secret with the same rules as ApiToken.
+void test_ingest_token_is_a_secret_like_the_api_token()
+{
+  configuration::Configuration existing;
+  existing.IngestToken = "stored-ingest";
+
+  const String redacted = configuration::serializeConfig(&existing);
+  JsonDocument document;
+  TEST_ASSERT_TRUE(deserializeJson(document, redacted.c_str()) ==
+                   DeserializationError::Ok);
+  TEST_ASSERT_FALSE(document["IngestToken"].is<const char *>());
+  TEST_ASSERT_TRUE(document["HasIngestToken"].as<bool>());
+
+  const auto kept = configuration::deserializeConfig(
+      redacted.c_str(), existing, configuration::ParseMode::Strict);
+  TEST_ASSERT_TRUE(kept.first);
+  TEST_ASSERT_EQUAL_STRING("stored-ingest", kept.second.IngestToken.c_str());
+
+  const String persisted = configuration::serializeConfig(&kept.second, true);
+  JsonDocument stored;
+  TEST_ASSERT_TRUE(deserializeJson(stored, persisted.c_str()) ==
+                   DeserializationError::Ok);
+  TEST_ASSERT_EQUAL_STRING("stored-ingest", stored["IngestToken"].as<const char *>());
+
+  const auto set = configuration::deserializeConfig(
+      R"({"IngestToken":"new-ingest"})", existing, configuration::ParseMode::Strict);
+  TEST_ASSERT_TRUE(set.first);
+  TEST_ASSERT_EQUAL_STRING("new-ingest", set.second.IngestToken.c_str());
+
+  const auto cleared = configuration::deserializeConfig(
+      R"({"IngestToken":""})", existing, configuration::ParseMode::Strict);
+  TEST_ASSERT_TRUE(cleared.first);
+  TEST_ASSERT_EQUAL_STRING("", cleared.second.IngestToken.c_str());
+}
+
+void test_ingest_token_change_needs_a_restart()
+{
+  // The MQTT connection authenticates once, at connect.
+  const configuration::Configuration current;
+  configuration::Configuration next = current;
+  next.IngestToken = "fresh-ingest";
+  TEST_ASSERT_TRUE(configuration::requiresRestart(current, next));
+}
+
 // --- Type refusal ----------------------------------------------------------
 
 // A strict write is untrusted input: a wrong type is the client's mistake and

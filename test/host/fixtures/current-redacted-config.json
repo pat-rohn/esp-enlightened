@@ -5,6 +5,7 @@
   "WiFiName": "Enlighted",
   "HasWiFiPassword": true,
   "HasApiToken": false,
+  "HasIngestToken": false,
   "DhtPin": -1,
   "SerialRX": -1,
   "SerialTX": -1,

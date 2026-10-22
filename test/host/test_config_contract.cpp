@@ -17,6 +17,8 @@ void test_a_single_light_channel_leaves_the_others_alone();
 void test_absent_secret_keeps_the_stored_value();
 void test_an_explicit_empty_secret_clears_it();
 void test_redacted_output_omits_secrets_so_a_round_trip_keeps_them();
+void test_ingest_token_is_a_secret_like_the_api_token();
+void test_ingest_token_change_needs_a_restart();
 void test_strict_mode_refuses_a_wrong_typed_field();
 void test_lenient_mode_keeps_the_stored_value_for_a_wrong_typed_field();
 void test_a_body_that_is_not_an_object_is_refused();
@@ -65,7 +67,7 @@ void test_current_config_fixture_has_the_complete_public_contract()
       parseFixture("test/host/fixtures/current-redacted-config.json");
   const char *requiredFields[] = {
       "IsConfigured", "ServerAddress", "SensorID", "WiFiName",
-      "HasWiFiPassword", "HasApiToken",
+      "HasWiFiPassword", "HasApiToken", "HasIngestToken",
       "DhtPin", "SerialRX", "SerialTX", "AnalogSensorPin0",
       "AnalogSensorPin1", "WindSensorPin", "RainfallSensorPin", "LEDPin",
       "OneWirePin", "Button1", "Button2", "Button2GetURL", "NumberOfLEDs",
@@ -84,6 +86,8 @@ void test_current_config_fixture_has_the_complete_public_contract()
   TEST_ASSERT_TRUE(document["HasWiFiPassword"].as<bool>());
   TEST_ASSERT_TRUE(document["ApiToken"].isNull());
   TEST_ASSERT_FALSE(document["HasApiToken"].as<bool>());
+  TEST_ASSERT_TRUE(document["IngestToken"].isNull());
+  TEST_ASSERT_FALSE(document["HasIngestToken"].as<bool>());
 }
 
 void test_legacy_minimal_config_fixture_remains_a_valid_document()
@@ -123,6 +127,8 @@ int main()
   RUN_TEST(test_absent_secret_keeps_the_stored_value);
   RUN_TEST(test_an_explicit_empty_secret_clears_it);
   RUN_TEST(test_redacted_output_omits_secrets_so_a_round_trip_keeps_them);
+  RUN_TEST(test_ingest_token_is_a_secret_like_the_api_token);
+  RUN_TEST(test_ingest_token_change_needs_a_restart);
   RUN_TEST(test_strict_mode_refuses_a_wrong_typed_field);
   RUN_TEST(test_lenient_mode_keeps_the_stored_value_for_a_wrong_typed_field);
   RUN_TEST(test_a_body_that_is_not_an_object_is_refused);

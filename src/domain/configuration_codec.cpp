@@ -207,6 +207,8 @@ namespace configuration
                current.WiFiPassword != next.WiFiPassword ||
                // The OTA password is the API token, and it is set at boot.
                current.ApiToken != next.ApiToken ||
+               // MQTT authenticates once, at connect.
+               current.IngestToken != next.IngestToken ||
                current.IsOfflineMode != next.IsOfflineMode ||
                current.FindSensors != next.FindSensors ||
                current.DhtPin != next.DhtPin ||
@@ -244,9 +246,11 @@ namespace configuration
         {
             doc["WiFiPassword"] = config->WiFiPassword;
             doc["ApiToken"] = config->ApiToken;
+            doc["IngestToken"] = config->IngestToken;
         }
         doc["HasWiFiPassword"] = config->WiFiPassword.length() > 0;
         doc["HasApiToken"] = config->ApiToken.length() > 0;
+        doc["HasIngestToken"] = config->IngestToken.length() > 0;
         doc["DhtPin"] = config->DhtPin;
         doc["SerialRX"] = config->SerialRX;
         doc["SerialTX"] = config->SerialTX;
@@ -406,6 +410,7 @@ namespace configuration
         // GET-then-PUT round trip cannot clear them by accident.
         parsed.WiFiPassword = pickString(root, "WiFiPassword", parsed.WiFiPassword, mode, error);
         parsed.ApiToken = pickString(root, "ApiToken", parsed.ApiToken, mode, error);
+        parsed.IngestToken = pickString(root, "IngestToken", parsed.IngestToken, mode, error);
 
         parsed.DhtPin = pickInt(root, "DhtPin", parsed.DhtPin, mode, error);
         parsed.SerialRX = pickInt(root, "SerialRX", parsed.SerialRX, mode, error);

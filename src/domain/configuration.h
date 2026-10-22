@@ -65,6 +65,8 @@ namespace configuration
         String WiFiName;
         String WiFiPassword;
         String ApiToken;
+        // Shared go-iotedge ingest token: HTTP bearer and MQTT password.
+        String IngestToken;
         bool FindSensors;
         bool IsOfflineMode;
         String SensorID;
@@ -98,6 +100,7 @@ namespace configuration
                           WiFiName("Enlighted"),
                           WiFiPassword("enlighten-me"),
                           ApiToken(""),
+                          IngestToken(""),
                           FindSensors(false),
                           IsOfflineMode(true),
                           SensorID("Test1"),
