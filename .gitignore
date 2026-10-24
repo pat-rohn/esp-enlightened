@@ -14,3 +14,7 @@ src/version_generated.h
 src/web_assets.generated.h
 platformio.ini
 serial-out.log
+.github/skills/*
+config-backups/
+scripts/update-devices-ota.sh
+scripts/wait-for-device-ota.sh
