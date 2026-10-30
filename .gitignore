@@ -18,3 +18,4 @@ serial-out.log
 config-backups/
 scripts/update-devices-ota.sh
 scripts/wait-for-device-ota.sh
+doc/raw/
