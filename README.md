@@ -14,6 +14,8 @@ build — PlatformIO downloads all `lib_deps` automatically.
 - Connect to http://192.168.4.1 and set the device up on the **Settings** tab
 - To stay connected (on Android) configure static IP (e.g. 192.168.4.5/24 - 255.255.255.0) and use DNS1 0.0.0.0
 - Device will reboot
+- Without network: over USB serial (115200 baud), `config` prints the configuration,
+  `config {"Key":value}` changes it (validated like `PUT /api/config`) and `restart` restarts
 
 ## Device Web Page
 The device serves a control page at `/`: **Light**, **Alarm** and **Settings**
