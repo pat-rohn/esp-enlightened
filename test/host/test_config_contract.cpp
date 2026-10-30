@@ -59,6 +59,7 @@ void test_a_tap_wakes_a_dark_night_screen();
 void test_sunrise_ramps_from_the_night_level_to_full();
 void test_sunrise_colour_goes_from_black_through_orange_to_warm_white();
 void test_rgb565_packs_the_channels();
+void test_next_alarm_is_today_tomorrow_or_next_week();
 
 namespace
 {
@@ -192,6 +193,7 @@ int main()
   RUN_TEST(test_sunrise_ramps_from_the_night_level_to_full);
   RUN_TEST(test_sunrise_colour_goes_from_black_through_orange_to_warm_white);
   RUN_TEST(test_rgb565_packs_the_channels);
+  RUN_TEST(test_next_alarm_is_today_tomorrow_or_next_week);
   RUN_TEST(test_current_config_fixture_has_the_complete_public_contract);
   RUN_TEST(test_legacy_minimal_config_fixture_remains_a_valid_document);
   RUN_TEST(test_partial_light_fixture_preserves_the_m6_regression_case);

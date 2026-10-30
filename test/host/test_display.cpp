@@ -162,3 +162,27 @@ void test_rgb565_packs_the_channels()
   TEST_ASSERT_EQUAL_HEX16(0x07E0, display_policy::toRgb565({0, 255, 0}));
   TEST_ASSERT_EQUAL_HEX16(0x001F, display_policy::toRgb565({0, 0, 255}));
 }
+
+void test_next_alarm_is_today_tomorrow_or_next_week()
+{
+  bool active[7] = {true, false, false, false, false, false, false};
+  const int minutes[7] = {390, 390, 390, 390, 390, 390, 390}; // 06:30
+
+  // Monday 05:00: today.
+  display_policy::NextAlarm next = display_policy::nextAlarm(active, minutes, 0, 300);
+  TEST_ASSERT_TRUE(next.exists);
+  TEST_ASSERT_EQUAL_INT(0, next.daysAhead);
+  // Monday 06:30 exactly: the sunrise starts now, so still today.
+  next = display_policy::nextAlarm(active, minutes, 0, 390);
+  TEST_ASSERT_EQUAL_INT(0, next.daysAhead);
+  // Monday 07:00: next Monday.
+  next = display_policy::nextAlarm(active, minutes, 0, 420);
+  TEST_ASSERT_EQUAL_INT(7, next.daysAhead);
+  // Sunday 22:00: tomorrow.
+  next = display_policy::nextAlarm(active, minutes, 6, 1320);
+  TEST_ASSERT_EQUAL_INT(1, next.daysAhead);
+  TEST_ASSERT_EQUAL_INT(0, next.weekday);
+
+  active[0] = false;
+  TEST_ASSERT_FALSE(display_policy::nextAlarm(active, minutes, 0, 0).exists);
+}
