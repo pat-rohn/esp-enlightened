@@ -90,7 +90,9 @@ std::unique_ptr<MqttClient> mqttClient;
 bool hasSensors = false;
 
 IPAddress local_IP(192, 168, 4, 1);
-IPAddress subnet(255, 255, 0, 0);
+// The ESP32 core refuses an AP netmask wider than /24 and softAPConfig()
+// fails, which restarts the device in a loop.
+IPAddress subnet(255, 255, 255, 0);
 IPAddress primaryDNS(8, 8, 8, 8);
 IPAddress secondaryDNS(8, 8, 4, 4);
 IPAddress gateway(192, 168, 4, 1);
@@ -748,7 +750,7 @@ void loop()
       Serial.print("\nWiFiPassword: ");
       Serial.println(configman::getConfig().WiFiPassword);
 
-      Serial.print("\nSubnet: 16");
+      Serial.print("\nSubnet: 24");
       // Serial.println(WiFi.subnetCIDR());
       Serial.print("\ngatewayIP: ");
       Serial.println(WiFi.gatewayIP().toString());
