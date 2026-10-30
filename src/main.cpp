@@ -48,6 +48,9 @@ uint8_t kLEDOFF = 0x0;
 #include "led/sunrise_alarm.h"
 #include "mqtt_events.h"
 #include "ota_update.h"
+#if ENABLE_DISPLAY
+#include "display/display_service.h"
+#endif
 
 namespace
 {
@@ -68,6 +71,9 @@ std::unique_ptr<CLEDService> ledService;
 std::unique_ptr<webpage::CWebPage> webPage;
 std::unique_ptr<sunrise::CSunriseAlarm> sunriseAlarm;
 std::unique_ptr<logging::CLogger> logger;
+#if ENABLE_DISPLAY
+std::unique_ptr<display::CDisplayService> displayService;
+#endif
 
 struct RuntimeCommands
 {
@@ -321,6 +327,10 @@ void configureDevice()
   // replacing the services it references.
   webPage.reset();
   timeSeries.reset();
+#if ENABLE_DISPLAY
+  // Holds the sunrise alarm, so it goes first.
+  displayService.reset();
+#endif
   sunriseAlarm.reset();
   ledService.reset();
   ledStrip.reset();
@@ -352,6 +362,18 @@ void configureDevice()
   {
     Serial.println("Sunrise Activated");
   }
+#if ENABLE_DISPLAY
+  if (configman::getConfig().Display.Type != configuration::DisplayNone)
+  {
+    displayService = make_unique<display::CDisplayService>(
+        timeHelper.get(), sunriseAlarm.get(),
+        []() { handleButton1(sunriseAlarm.get(), ledStrip.get()); });
+    if (!displayService->begin(configman::getConfig().Display))
+    {
+      displayService.reset();
+    }
+  }
+#endif
   button_inputs::button1.pin = configman::getConfig().Button1;
   button_inputs::button2.pin = configman::getConfig().Button2;
   button_inputs::start();
@@ -555,6 +577,15 @@ void setup()
   }
 
   webPage->beginServer();
+#if ENABLE_DISPLAY
+  if (displayService != nullptr)
+  {
+    // Until NTP sets the clock the face shows where to reach the device.
+    displayService->setStatusText(
+        isAccessPoint ? "Wi-Fi " + configman::getConfig().WiFiName + "  " + currentIP().toString()
+                      : currentIP().toString());
+  }
+#endif
 
   digitalWrite(LED_BUILTIN, kLEDOFF);
   if (configman::getConfig().NumberOfLEDs > 0)
@@ -671,6 +702,13 @@ void loop()
   vTaskDelay(pdMS_TO_TICKS(1));
 #endif
   handleButtons(sunriseAlarm.get(), ledStrip.get());
+#if ENABLE_DISPLAY
+  // Before the interval gate: touch must answer as fast as a button.
+  if (displayService != nullptr)
+  {
+    displayService->loop();
+  }
+#endif
   // A web-triggered press must land as fast as a physical one. This used to sit
   // below the interval gate, so /api/buttonN answered 200 and the light only
   // changed on the next slow tick -- half a second normally, ten seconds while
