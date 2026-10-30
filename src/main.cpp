@@ -48,6 +48,7 @@ uint8_t kLEDOFF = 0x0;
 #include "led/sunrise_alarm.h"
 #include "mqtt_events.h"
 #include "ota_update.h"
+#include "serial_console.h"
 #if ENABLE_DISPLAY
 #include "display/display_service.h"
 #endif
@@ -719,6 +720,8 @@ void loop()
   // are handled here too and were just as late; applyStagedConfig() is an
   // atomic exchange that returns immediately when nothing is staged, so this
   // is cheap enough to run every iteration.
+  // Stages like a web write, so checkWebpageTriggers() applies it below.
+  serial_console::poll(&runtimeCommands.restartTriggered);
   checkWebpageTriggers();
   handleMQTT();
 
