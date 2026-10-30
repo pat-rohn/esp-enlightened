@@ -58,6 +58,63 @@ namespace configuration
         SunriseSettings(const SunriseSettings *settings) : SunriseSettings(*settings) {}
     };
 
+    // Olimex MOD-LCD2.8RTP on UEXT (doc/mod-lcd2.8rtp). Stored as flat
+    // Display* keys so the web page and the app can show them like any other
+    // field.
+    enum DisplayType
+    {
+        DisplayNone = 0,
+        // Rev B: AR1021 touch controller.
+        DisplayModLcd28RevB = 1,
+        // Rev C and later: NS2009 touch controller (not supported yet).
+        DisplayModLcd28RevC = 2,
+    };
+
+    enum DisplayMode
+    {
+        DisplayModeClock = 0,
+        DisplayModeSensors = 1,
+        // Clock and sensors take turns.
+        DisplayModeAuto = 2,
+    };
+
+    struct DisplaySettings
+    {
+        int Type;
+        int SCK;
+        int MOSI;
+        int CS;
+        int DC;
+        // GPIO wired to UEXT pin 3 after the SJ2 change; low = backlight on.
+        // -1 means the board is unmodified and the backlight is always on.
+        int Backlight;
+        int Rotation;
+        int Mode;
+        // Percent, 0..100.
+        int Brightness;
+        int NightBrightness;
+        Time NightFrom;
+        Time NightTo;
+        // Screen brightens along with the LED sunrise.
+        bool FollowSunrise;
+
+        DisplaySettings() : Type(DisplayNone),
+                            SCK(-1),
+                            MOSI(-1),
+                            CS(-1),
+                            DC(-1),
+                            Backlight(-1),
+                            Rotation(1),
+                            Mode(DisplayModeClock),
+                            Brightness(80),
+                            NightBrightness(5),
+                            NightFrom(22, 0),
+                            NightTo(7, 0),
+                            FollowSunrise(true)
+        {
+        }
+    };
+
     struct Configuration
     {
         bool IsConfigured;
@@ -94,6 +151,7 @@ namespace configuration
         int DeepSleepTime;
         int BufferedValues;
         int MeasureInterval;
+        DisplaySettings Display;
 
         Configuration() : IsConfigured(false),
                           ServerAddress(""),
@@ -127,7 +185,8 @@ namespace configuration
                           LightHigh(128, 64, 24),
                           DeepSleepTime(-1),
                           BufferedValues(3),
-                          MeasureInterval(30)
+                          MeasureInterval(30),
+                          Display()
         {
         }
 

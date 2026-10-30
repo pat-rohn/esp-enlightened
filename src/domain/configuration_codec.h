@@ -38,9 +38,10 @@ namespace configuration
 
     // Whether moving from `current` to `next` needs a restart to take effect.
     //
-    // Only the alarm schedule and the light presets are picked up live -- the
-    // loop re-applies AlarmSettings on every config change, and the button
-    // handlers read the presets at press time. Everything else was consumed at
+    // Only the alarm schedule, the light presets and the display's mode,
+    // brightness and night hours are picked up live -- the loop re-applies
+    // AlarmSettings on every config change, and the button handlers and the
+    // display read the rest at use time. Display pins and rotation are not. Everything else was consumed at
     // boot: pins were configured, Wi-Fi was joined, MQTT connected, the OTA
     // password was set. Reporting this beats every client guessing at it from
     // which field it happened to change.

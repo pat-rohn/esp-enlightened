@@ -104,6 +104,40 @@ namespace configuration
             return value.as<String>();
         }
 
+        // For enumerations and percentages: a value outside [min, max] is
+        // refused in strict mode and replaced by the stored one otherwise, so
+        // a hand-edited config.json cannot select a display mode that does not
+        // exist.
+        int pickIntInRange(JsonVariantConst doc, const char *key, int existing,
+                           int min, int max, ParseMode mode, String *error)
+        {
+            const int value = pickInt(doc, key, existing, mode, error);
+            if (value < min || value > max)
+            {
+                refuse(mode, error, String(key) + ": expected " + String(min) +
+                                        ".." + String(max));
+                return existing;
+            }
+            return value;
+        }
+
+        Time pickTime(JsonVariantConst doc, const char *key, const Time &existing,
+                      ParseMode mode, String *error)
+        {
+            const JsonVariantConst value = doc[key];
+            if (value.isNull())
+            {
+                return existing;
+            }
+            Time parsed;
+            if (!value.is<const char *>() || !parseTimeOfDay(value.as<const char *>(), parsed))
+            {
+                refuse(mode, error, String(key) + ": expected HH:MM");
+                return existing;
+            }
+            return parsed;
+        }
+
         Light pickLight(JsonVariantConst doc, const char *key, const Light &existing,
                         ParseMode mode, String *error)
         {
@@ -227,7 +261,15 @@ namespace configuration
                current.MQTTTopic != next.MQTTTopic ||
                current.MQTTPort != next.MQTTPort ||
                current.ShowWebpage != next.ShowWebpage ||
-               current.DeepSleepTime != next.DeepSleepTime;
+               current.DeepSleepTime != next.DeepSleepTime ||
+               // The display driver is built once, from these pins.
+               current.Display.Type != next.Display.Type ||
+               current.Display.SCK != next.Display.SCK ||
+               current.Display.MOSI != next.Display.MOSI ||
+               current.Display.CS != next.Display.CS ||
+               current.Display.DC != next.Display.DC ||
+               current.Display.Backlight != next.Display.Backlight ||
+               current.Display.Rotation != next.Display.Rotation;
     }
 
     String serializeConfig(const Configuration *config, bool revealSecrets)
@@ -273,6 +315,20 @@ namespace configuration
         doc["DeepSleepTime"] = config->DeepSleepTime;
         doc["BufferedValues"] = config->BufferedValues;
         doc["MeasureInterval"] = config->MeasureInterval;
+
+        doc["DisplayType"] = config->Display.Type;
+        doc["DisplaySCK"] = config->Display.SCK;
+        doc["DisplayMOSI"] = config->Display.MOSI;
+        doc["DisplayCS"] = config->Display.CS;
+        doc["DisplayDC"] = config->Display.DC;
+        doc["DisplayBacklight"] = config->Display.Backlight;
+        doc["DisplayRotation"] = config->Display.Rotation;
+        doc["DisplayMode"] = config->Display.Mode;
+        doc["DisplayBrightness"] = config->Display.Brightness;
+        doc["DisplayNightBrightness"] = config->Display.NightBrightness;
+        doc["DisplayNightFrom"] = formatTimeOfDay(config->Display.NightFrom);
+        doc["DisplayNightTo"] = formatTimeOfDay(config->Display.NightTo);
+        doc["DisplaySunrise"] = config->Display.FollowSunrise;
 
         doc["SunriseSettings"] = serializeSunrise(&config->AlarmSettings);
         JsonDocument docLightLow;
@@ -434,6 +490,24 @@ namespace configuration
         parsed.DeepSleepTime = pickInt(root, "DeepSleepTime", parsed.DeepSleepTime, mode, error);
         parsed.BufferedValues = pickInt(root, "BufferedValues", parsed.BufferedValues, mode, error);
         parsed.MeasureInterval = pickInt(root, "MeasureInterval", parsed.MeasureInterval, mode, error);
+
+        DisplaySettings &display = parsed.Display;
+        display.Type = pickIntInRange(root, "DisplayType", display.Type,
+                                      DisplayNone, DisplayModLcd28RevC, mode, error);
+        display.SCK = pickInt(root, "DisplaySCK", display.SCK, mode, error);
+        display.MOSI = pickInt(root, "DisplayMOSI", display.MOSI, mode, error);
+        display.CS = pickInt(root, "DisplayCS", display.CS, mode, error);
+        display.DC = pickInt(root, "DisplayDC", display.DC, mode, error);
+        display.Backlight = pickInt(root, "DisplayBacklight", display.Backlight, mode, error);
+        display.Rotation = pickIntInRange(root, "DisplayRotation", display.Rotation, 0, 3, mode, error);
+        display.Mode = pickIntInRange(root, "DisplayMode", display.Mode,
+                                      DisplayModeClock, DisplayModeAuto, mode, error);
+        display.Brightness = pickIntInRange(root, "DisplayBrightness", display.Brightness, 0, 100, mode, error);
+        display.NightBrightness = pickIntInRange(root, "DisplayNightBrightness",
+                                                 display.NightBrightness, 0, 100, mode, error);
+        display.NightFrom = pickTime(root, "DisplayNightFrom", display.NightFrom, mode, error);
+        display.NightTo = pickTime(root, "DisplayNightTo", display.NightTo, mode, error);
+        display.FollowSunrise = pickBool(root, "DisplaySunrise", display.FollowSunrise, mode, error);
 
         parsed.LightLow = pickLight(root, "LightLow", parsed.LightLow, mode, error);
         parsed.LightMedium = pickLight(root, "LightMedium", parsed.LightMedium, mode, error);
