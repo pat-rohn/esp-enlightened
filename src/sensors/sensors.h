@@ -3,6 +3,7 @@
 
 #include <vector>
 #include <Arduino.h>
+#include <Wire.h>
 #include <map>
 #include "dhtsensor.h"
 
@@ -38,6 +39,11 @@ namespace sensor
         }
 
     };
+
+    // The I2C bus the sensors scan. The display's touch controller must use
+    // this same object: on the ESP32 core a second TwoWire on the same port
+    // skips allocating its buffers in begin() and crashes on first use.
+    TwoWire &i2cBus();
 
     bool sensorsInit(int serialRX, int serialTX, int oneWirePin);
     void findAndInitSensors();
