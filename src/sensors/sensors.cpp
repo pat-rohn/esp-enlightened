@@ -63,6 +63,11 @@ namespace sensor
 
     SoftwareSerial MySerial;
 
+    TwoWire &i2cBus()
+    {
+        return MyWire;
+    }
+
     bool sensorsInit(int serialRX, int serialTX, int oneWirePin)
     {
         Serial.println("Sensors init.");
