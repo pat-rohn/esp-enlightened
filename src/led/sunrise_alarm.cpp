@@ -7,6 +7,7 @@ CSunriseAlarm::CSunriseAlarm(LedStrip *ledStrip, CTimeHelper *timelper) : m_LedS
                                                                           m_TimeHelper(timelper)
 {
     m_Settings = configman::SunriseSettings();
+    m_AlarmStartTime = millis();
     m_AlarmEndTime = millis();
     m_IsAlarmActive = false;
 }
@@ -70,6 +71,21 @@ bool CSunriseAlarm::run()
     return false;
 }
 
+double CSunriseAlarm::progress() const
+{
+    if (!m_IsAlarmActive)
+    {
+        return -1.0;
+    }
+    const unsigned long duration = m_AlarmEndTime - m_AlarmStartTime;
+    if (duration == 0)
+    {
+        return 1.0;
+    }
+    const unsigned long elapsed = millis() - m_AlarmStartTime;
+    return elapsed >= duration ? 1.0 : static_cast<double>(elapsed) / duration;
+}
+
 void CSunriseAlarm::startTest(double durationSeconds)
 {
     Serial.printf("Test sunrise over %f s\n", durationSeconds);
@@ -86,7 +102,8 @@ void CSunriseAlarm::interruptAlarm()
 void CSunriseAlarm::beginSunrise(double durationSeconds)
 {
     m_IsAlarmActive = true;
-    m_AlarmEndTime = millis() + static_cast<unsigned long>(durationSeconds * 1000.0);
+    m_AlarmStartTime = millis();
+    m_AlarmEndTime = m_AlarmStartTime + static_cast<unsigned long>(durationSeconds * 1000.0);
     m_LedStrip->m_Factor = 0.0;
     m_LedStrip->m_Owner = LedStrip::LEDOwner::sunrise;
     m_LedStrip->m_LEDMode = LedStrip::LEDModes::sunrise;

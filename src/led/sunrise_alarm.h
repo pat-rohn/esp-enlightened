@@ -27,6 +27,9 @@ namespace sunrise
         // True while a sunrise is playing, scheduled or test. The main loop
         // needs this to know whether the strip is currently the alarm's.
         bool isRunning() const { return m_IsAlarmActive; }
+        // How far the running sunrise is, 0..1, or -1 when none runs. The
+        // display ramps its backlight and colours with it.
+        double progress() const;
 
     private:
         void beginSunrise(double durationSeconds);
@@ -37,6 +40,7 @@ namespace sunrise
         CTimeHelper *m_TimeHelper;
         configman::SunriseSettings m_Settings;
         bool m_IsAlarmActive;
+        unsigned long m_AlarmStartTime;
         unsigned long m_AlarmEndTime;
     };
 
