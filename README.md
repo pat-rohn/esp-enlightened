@@ -124,6 +124,30 @@ platform. A wrong token fails with `Authentication Failed`.
   device reboots afterwards.
 
 
+## Display (Olimex MOD-LCD2.8RTP)
+ESP32 builds with `-D ENABLE_DISPLAY=1` (the `featheresp32` and ESP32-S3 example envs)
+drive a [MOD-LCD2.8RTP](https://github.com/OLIMEX/MOD-LCD2.8RTP) 2.8" touch screen on
+its UEXT connector. It shows a clock with the next alarm, the device's own sensor values,
+or both in turn. During the sunrise it brightens along with the LEDs, and a touch stops
+the alarm. Only Rev B, with the AR1021 touch controller, is supported.
+
+Set `DisplayType` to 1 and the pins in the settings. Wiring for the `featheresp32` env,
+whose I2C pins are SDA 23 / SCL 22:
+
+| UEXT | 1 | 2 | 3 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Signal | 3.3V | GND | backlight | SCL | SDA | D/C | MOSI | SCK | CS |
+| GPIO | 3V3 | GND | 25 | 22 | 23 | 4 | 19 | 18 | 5 |
+| Setting | | | `DisplayBacklight` | | | `DisplayDC` | `DisplayMOSI` | `DisplaySCK` | `DisplayCS` |
+
+The backlight is always on as shipped. To dim it, cut solder jumper SJ2 between pads 1
+and 2 and bridge pads 2 and 3. UEXT pin 3 then switches the backlight (low = on), and the
+night brightness applies. Without the change, leave `DisplayBacklight` at -1; night mode
+then only uses dim colours.
+
+Touch: a tap switches between clock and sensors, or wakes a screen set to 0 % at
+night. A long press acts like button 1.
+
 ## Known Hardware Caveat
 On ESP32-S3 R8 modules, do **not** enable octal PSRAM (`qio_opi`) while using GPIO 33–37
 (e.g. buttons on 35/36) — those pins belong to the PSRAM bus and the device ends in a
