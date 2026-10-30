@@ -42,6 +42,11 @@ void test_alarm_time_parser_refuses_everything_else();
 void test_strict_mode_refuses_a_config_with_an_unreadable_alarm_time();
 void test_lenient_mode_keeps_the_stored_alarm_time_and_still_loads();
 void test_a_valid_alarm_time_survives_a_serialize_parse_round_trip();
+void test_display_settings_survive_a_serialize_parse_round_trip();
+void test_a_config_without_display_keys_has_no_display();
+void test_strict_mode_refuses_out_of_range_display_values();
+void test_lenient_mode_keeps_the_stored_display_value_when_out_of_range();
+void test_display_pins_need_a_restart_but_brightness_does_not();
 
 namespace
 {
@@ -76,6 +81,10 @@ void test_current_config_fixture_has_the_complete_public_contract()
       "FindSensors", "IsOfflineMode", "ShowWebpage", "UseMQTT", "MQTTTopic",
       "MQTTPort", "DeepSleepTime", "BufferedValues", "MeasureInterval",
       "SunriseSettings", "LightLow", "LightMedium", "LightHigh",
+      "DisplayType", "DisplaySCK", "DisplayMOSI", "DisplayCS", "DisplayDC",
+      "DisplayBacklight", "DisplayRotation", "DisplayMode", "DisplayBrightness",
+      "DisplayNightBrightness", "DisplayNightFrom", "DisplayNightTo",
+      "DisplaySunrise",
   };
 
   for (const char *field : requiredFields)
@@ -154,6 +163,11 @@ int main()
   RUN_TEST(test_strict_mode_refuses_a_config_with_an_unreadable_alarm_time);
   RUN_TEST(test_lenient_mode_keeps_the_stored_alarm_time_and_still_loads);
   RUN_TEST(test_a_valid_alarm_time_survives_a_serialize_parse_round_trip);
+  RUN_TEST(test_display_settings_survive_a_serialize_parse_round_trip);
+  RUN_TEST(test_a_config_without_display_keys_has_no_display);
+  RUN_TEST(test_strict_mode_refuses_out_of_range_display_values);
+  RUN_TEST(test_lenient_mode_keeps_the_stored_display_value_when_out_of_range);
+  RUN_TEST(test_display_pins_need_a_restart_but_brightness_does_not);
   RUN_TEST(test_current_config_fixture_has_the_complete_public_contract);
   RUN_TEST(test_legacy_minimal_config_fixture_remains_a_valid_document);
   RUN_TEST(test_partial_light_fixture_preserves_the_m6_regression_case);

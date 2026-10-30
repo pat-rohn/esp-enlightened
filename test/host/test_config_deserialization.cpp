@@ -617,3 +617,109 @@ void test_a_valid_alarm_time_survives_a_serialize_parse_round_trip()
   TEST_ASSERT_EQUAL_INT(6, monday.AlarmTime.Hours);
   TEST_ASSERT_EQUAL_INT(5, monday.AlarmTime.Minutes);
 }
+
+// --- Display settings -------------------------------------------------------
+
+void test_display_settings_survive_a_serialize_parse_round_trip()
+{
+  configuration::Configuration original;
+  original.Display.Type = configuration::DisplayModLcd28RevB;
+  original.Display.SCK = 18;
+  original.Display.MOSI = 19;
+  original.Display.CS = 5;
+  original.Display.DC = 4;
+  original.Display.Backlight = 25;
+  original.Display.Rotation = 3;
+  original.Display.Mode = configuration::DisplayModeAuto;
+  original.Display.Brightness = 60;
+  original.Display.NightBrightness = 2;
+  original.Display.NightFrom = configuration::Time(21, 30);
+  original.Display.NightTo = configuration::Time(6, 15);
+  original.Display.FollowSunrise = false;
+
+  const String json = configuration::serializeConfig(&original);
+  const auto parsed = configuration::deserializeConfig(
+      json.c_str(), configuration::Configuration(), configuration::ParseMode::Strict);
+
+  TEST_ASSERT_TRUE(parsed.first);
+  const configuration::DisplaySettings &display = parsed.second.Display;
+  TEST_ASSERT_EQUAL_INT(configuration::DisplayModLcd28RevB, display.Type);
+  TEST_ASSERT_EQUAL_INT(18, display.SCK);
+  TEST_ASSERT_EQUAL_INT(19, display.MOSI);
+  TEST_ASSERT_EQUAL_INT(5, display.CS);
+  TEST_ASSERT_EQUAL_INT(4, display.DC);
+  TEST_ASSERT_EQUAL_INT(25, display.Backlight);
+  TEST_ASSERT_EQUAL_INT(3, display.Rotation);
+  TEST_ASSERT_EQUAL_INT(configuration::DisplayModeAuto, display.Mode);
+  TEST_ASSERT_EQUAL_INT(60, display.Brightness);
+  TEST_ASSERT_EQUAL_INT(2, display.NightBrightness);
+  TEST_ASSERT_EQUAL_INT(21, display.NightFrom.Hours);
+  TEST_ASSERT_EQUAL_INT(30, display.NightFrom.Minutes);
+  TEST_ASSERT_EQUAL_INT(6, display.NightTo.Hours);
+  TEST_ASSERT_EQUAL_INT(15, display.NightTo.Minutes);
+  TEST_ASSERT_FALSE(display.FollowSunrise);
+}
+
+// Devices configured before the display existed have no Display* keys.
+void test_a_config_without_display_keys_has_no_display()
+{
+  const auto parsed = configuration::deserializeConfig(
+      R"({"IsConfigured":true})", configuration::Configuration());
+
+  TEST_ASSERT_TRUE(parsed.first);
+  TEST_ASSERT_EQUAL_INT(configuration::DisplayNone, parsed.second.Display.Type);
+  TEST_ASSERT_EQUAL_INT(-1, parsed.second.Display.Backlight);
+}
+
+void test_strict_mode_refuses_out_of_range_display_values()
+{
+  const char *bodies[] = {
+      R"({"DisplayType":7})",
+      R"({"DisplayRotation":4})",
+      R"({"DisplayMode":-1})",
+      R"({"DisplayBrightness":101})",
+      R"({"DisplayNightFrom":"25:00"})",
+      R"({"DisplayNightTo":700})",
+  };
+  for (const char *body : bodies)
+  {
+    String error;
+    const auto result = configuration::deserializeConfig(
+        body, configuration::Configuration(), configuration::ParseMode::Strict, &error);
+    TEST_ASSERT_FALSE_MESSAGE(result.first, body);
+    TEST_ASSERT_TRUE_MESSAGE(std::string(error.c_str()).find("Display") != std::string::npos, body);
+  }
+}
+
+void test_lenient_mode_keeps_the_stored_display_value_when_out_of_range()
+{
+  configuration::Configuration existing;
+  existing.Display.Brightness = 40;
+
+  const auto result = configuration::deserializeConfig(
+      R"({"DisplayBrightness":250})", existing, configuration::ParseMode::Lenient);
+
+  TEST_ASSERT_TRUE(result.first);
+  TEST_ASSERT_EQUAL_INT(40, result.second.Display.Brightness);
+}
+
+void test_display_pins_need_a_restart_but_brightness_does_not()
+{
+  const configuration::Configuration current;
+
+  configuration::Configuration pins = current;
+  pins.Display.DC = 4;
+  TEST_ASSERT_TRUE(configuration::requiresRestart(current, pins));
+
+  configuration::Configuration type = current;
+  type.Display.Type = configuration::DisplayModLcd28RevB;
+  TEST_ASSERT_TRUE(configuration::requiresRestart(current, type));
+
+  configuration::Configuration live = current;
+  live.Display.Mode = configuration::DisplayModeSensors;
+  live.Display.Brightness = 10;
+  live.Display.NightBrightness = 0;
+  live.Display.NightFrom = configuration::Time(23, 0);
+  live.Display.FollowSunrise = false;
+  TEST_ASSERT_FALSE(configuration::requiresRestart(current, live));
+}

@@ -28,6 +28,10 @@ REQUIRED_CONFIG_FIELDS = {
     "UseMQTT", "MQTTTopic", "MQTTPort",
     "DeepSleepTime", "BufferedValues", "MeasureInterval",
     "SunriseSettings", "LightLow", "LightMedium", "LightHigh",
+    "DisplayType", "DisplaySCK", "DisplayMOSI", "DisplayCS", "DisplayDC",
+    "DisplayBacklight", "DisplayRotation", "DisplayMode", "DisplayBrightness",
+    "DisplayNightBrightness", "DisplayNightFrom", "DisplayNightTo",
+    "DisplaySunrise",
 }
 
 # Every route the v2 contract removed. Each must be gone, not merely unused: a
