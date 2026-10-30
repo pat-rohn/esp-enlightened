@@ -1,0 +1,92 @@
+#ifndef DISPLAY_DISPLAY_SERVICE_H
+#define DISPLAY_DISPLAY_SERVICE_H
+
+#include <Arduino.h>
+
+#if ENABLE_DISPLAY
+
+#include <functional>
+#include <memory>
+
+#include "domain/configuration.h"
+#include "timehelper.h"
+#include "led/sunrise_alarm.h"
+
+namespace display
+{
+    class CPanel;
+    class CBacklight;
+    class CTouchAr1021;
+
+    // Clock, sensor and sunrise screens on the MOD-LCD2.8RTP.
+    //
+    // Everything here touches SPI or I2C, so it runs from loop() only; the
+    // web task never draws. Pins and rotation are read once in begin(); mode,
+    // brightness and night hours are read from the live configuration on
+    // every tick, so a saved change shows without a restart.
+    class CDisplayService
+    {
+    public:
+        // `onButton` does what a press of physical button 1 does: stop a
+        // running sunrise, otherwise cycle the light presets.
+        CDisplayService(CTimeHelper *timeHelper, sunrise::CSunriseAlarm *sunriseAlarm,
+                        std::function<void()> onButton);
+        ~CDisplayService();
+
+        bool begin(const configuration::DisplaySettings &settings);
+        // Call on every loop() iteration; it paces itself.
+        void loop();
+        // Shown on the clock face while there is no time yet (e.g. the
+        // access point address during setup).
+        void setStatusText(const String &text);
+
+    private:
+        enum class Screen
+        {
+            Clock,
+            Sensors,
+            Sunrise,
+        };
+
+        void handleTouch();
+        void updateBrightness();
+        Screen wantedScreen();
+        void draw(bool force);
+        void drawClock(bool force);
+        void drawSensors(bool force);
+        void drawSunrise(bool force);
+        bool isNight() const;
+
+        CTimeHelper *m_TimeHelper;
+        sunrise::CSunriseAlarm *m_SunriseAlarm;
+        std::function<void()> m_OnButton;
+        std::unique_ptr<CPanel> m_Panel;
+        std::unique_ptr<CBacklight> m_Backlight;
+        std::unique_ptr<CTouchAr1021> m_Touch;
+        bool m_HasTouch;
+        String m_StatusText;
+
+        Screen m_Screen;
+        // Screen the user picked by tapping, in clock or sensor mode.
+        Screen m_UserScreen;
+        unsigned long m_LastTouchPoll;
+        unsigned long m_LastTick;
+        unsigned long m_LastAutoSwitch;
+        unsigned long m_WokenUntil;
+        unsigned long m_LastSunriseRepaint;
+        int m_Brightness;
+        int m_Mode;
+
+        // What is on the panel now, to redraw only on change.
+        int m_DrawnMinute;
+        bool m_DrawnNight;
+        long m_DrawnSensorAge;
+        bool m_DrawnStale;
+        uint16_t m_DrawnSunriseColor;
+        String m_DrawnStatus;
+    };
+}
+
+#endif
+
+#endif
