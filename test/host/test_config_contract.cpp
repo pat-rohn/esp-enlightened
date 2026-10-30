@@ -47,6 +47,18 @@ void test_a_config_without_display_keys_has_no_display();
 void test_strict_mode_refuses_out_of_range_display_values();
 void test_lenient_mode_keeps_the_stored_display_value_when_out_of_range();
 void test_display_pins_need_a_restart_but_brightness_does_not();
+void test_touch_report_decodes_pen_and_12_bit_coordinates();
+void test_touch_report_with_pen_up_is_still_a_report();
+void test_touch_filler_bytes_are_not_a_report();
+void test_touch_maps_corners_in_portrait_and_landscape();
+void test_touch_outside_the_calibrated_range_is_clamped();
+void test_night_window_wraps_midnight();
+void test_brightness_follows_day_and_night();
+void test_brightness_without_a_clock_is_day_brightness();
+void test_a_tap_wakes_a_dark_night_screen();
+void test_sunrise_ramps_from_the_night_level_to_full();
+void test_sunrise_colour_goes_from_black_through_orange_to_warm_white();
+void test_rgb565_packs_the_channels();
 
 namespace
 {
@@ -168,6 +180,18 @@ int main()
   RUN_TEST(test_strict_mode_refuses_out_of_range_display_values);
   RUN_TEST(test_lenient_mode_keeps_the_stored_display_value_when_out_of_range);
   RUN_TEST(test_display_pins_need_a_restart_but_brightness_does_not);
+  RUN_TEST(test_touch_report_decodes_pen_and_12_bit_coordinates);
+  RUN_TEST(test_touch_report_with_pen_up_is_still_a_report);
+  RUN_TEST(test_touch_filler_bytes_are_not_a_report);
+  RUN_TEST(test_touch_maps_corners_in_portrait_and_landscape);
+  RUN_TEST(test_touch_outside_the_calibrated_range_is_clamped);
+  RUN_TEST(test_night_window_wraps_midnight);
+  RUN_TEST(test_brightness_follows_day_and_night);
+  RUN_TEST(test_brightness_without_a_clock_is_day_brightness);
+  RUN_TEST(test_a_tap_wakes_a_dark_night_screen);
+  RUN_TEST(test_sunrise_ramps_from_the_night_level_to_full);
+  RUN_TEST(test_sunrise_colour_goes_from_black_through_orange_to_warm_white);
+  RUN_TEST(test_rgb565_packs_the_channels);
   RUN_TEST(test_current_config_fixture_has_the_complete_public_contract);
   RUN_TEST(test_legacy_minimal_config_fixture_remains_a_valid_document);
   RUN_TEST(test_partial_light_fixture_preserves_the_m6_regression_case);
