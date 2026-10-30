@@ -709,6 +709,11 @@ const GROUPS = [
     "BufferedValues", "DeepSleepTime"]],
   ["Sensors and pins", ["FindSensors", "DhtPin", "OneWirePin", "SerialRX", "SerialTX",
     "AnalogSensorPin0", "AnalogSensorPin1", "WindSensorPin", "RainfallSensorPin"]],
+  ["Display", ["DisplayType", "DisplayMode", "DisplayBrightness", "DisplayNightBrightness",
+    "DisplayNightFrom", "DisplayNightTo", "DisplaySunrise", "DisplayRotation",
+    "DisplaySCK", "DisplayMOSI", "DisplayCS", "DisplayDC", "DisplayBacklight"],
+    "Type: 0 none, 1 MOD-LCD2.8RTP Rev B. Mode: 0 clock, 1 sensors, 2 both in turn. " +
+    "Brightness in %, night times as HH:MM. Backlight: GPIO on UEXT pin 3, -1 if the board is unmodified."],
 ];
 const SECRETS = { WiFiPassword: "HasWiFiPassword", ApiToken: "HasApiToken",
   IngestToken: "HasIngestToken" };
@@ -722,8 +727,9 @@ function renderSettings() {
   const view = $("view-settings");
   if (!S.config) { view.innerHTML = skeleton("Reading the configuration…"); return; }
 
-  view.innerHTML = GROUPS.map(([title, names]) => `
+  view.innerHTML = GROUPS.map(([title, names, help]) => `
     <div class="section">${title}</div>
+    ${help ? `<p class="small muted">${help}</p>` : ""}
     <div class="card"><div class="grid">
       ${names.filter((name) => name in S.config || name in SECRETS)
              .map((name) => fieldFor(name)).join("")}
@@ -733,8 +739,9 @@ function renderSettings() {
       ${Object.keys(pendingConfig).length ? "Save changes" : "Saved"}</button>
     <button class="danger" id="restart">Restart device</button>
   </div>
-  <p class="small muted" style="margin-top:8px">Only the alarm and the button
-  presets take effect immediately. The device says whether a change needs a
+  <p class="small muted" style="margin-top:8px">Only the alarm, the button
+  presets and the display's mode, brightness and night hours take effect
+  immediately. The device says whether a change needs a
   restart when you save it.</p>`;
 
   view.querySelectorAll("[data-name]").forEach((input) => {
