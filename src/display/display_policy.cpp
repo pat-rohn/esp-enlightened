@@ -55,6 +55,30 @@ namespace display_policy
         return base;
     }
 
+    NextAlarm nextAlarm(const bool active[7], const int minutes[7], int weekday, int nowMinutes)
+    {
+        for (int daysAhead = 0; daysAhead <= 7; ++daysAhead)
+        {
+            const int day = (weekday + daysAhead) % 7;
+            if (!active[day])
+            {
+                continue;
+            }
+            // Today only counts if the time is still ahead; a week from today
+            // only if it has already passed today.
+            if (daysAhead == 0 && minutes[day] < nowMinutes)
+            {
+                continue;
+            }
+            if (daysAhead == 7 && minutes[day] >= nowMinutes)
+            {
+                continue;
+            }
+            return NextAlarm{true, daysAhead, day, minutes[day]};
+        }
+        return NextAlarm{false, 0, 0, 0};
+    }
+
     Rgb sunriseColor(double progress)
     {
         const Rgb black{0, 0, 0};

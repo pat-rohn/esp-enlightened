@@ -36,6 +36,22 @@ namespace display_policy
     // Backlight in percent, 0..100.
     int brightness(const BrightnessInput &input);
 
+    struct NextAlarm
+    {
+        bool exists;
+        // 0 = today, 1 = tomorrow, ...
+        int daysAhead;
+        // Monday = 0, like configuration::weekday_t.
+        int weekday;
+        int minutes;
+    };
+
+    // The next alarm from `weekday` / `nowMinutes` on, looking at most one
+    // week ahead. An alarm at the current minute counts as still to come,
+    // because the sunrise starts at that minute. Arrays are indexed by
+    // weekday, Monday = 0.
+    NextAlarm nextAlarm(const bool active[7], const int minutes[7], int weekday, int nowMinutes);
+
     struct Rgb
     {
         uint8_t r;
