@@ -133,13 +133,14 @@ its UEXT connector. It shows a clock with the next alarm, the device's own senso
 or both in turn. During the sunrise it brightens along with the LEDs, and a touch stops
 the alarm. Only Rev B, with the AR1021 touch controller, is supported.
 
-Set `DisplayType` to 1 and the pins in the settings. Wiring for the `featheresp32` env,
-whose I2C pins are SDA 23 / SCL 22:
+Set `DisplayType` to 1 and the pins in the settings. Wiring for the `featheresp32` env
+(Adafruit HUZZAH32 Feather, whose silkscreen names pins by function):
 
 | UEXT | 1 | 2 | 3 | 5 | 6 | 7 | 8 | 9 | 10 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Signal | 3.3V | GND | backlight | SCL | SDA | D/C | MOSI | SCK | CS |
-| GPIO | 3V3 | GND | 25 | 22 | 23 | 4 | 19 | 18 | 5 |
+| Feather label | 3V | GND | A1 | SCL | SDA | A5 | MO | SCK | 21 |
+| GPIO | – | – | 25 | 22 | 23 | 4 | 18 | 5 | 21 |
 | Setting | | | `DisplayBacklight` | | | `DisplayDC` | `DisplayMOSI` | `DisplaySCK` | `DisplayCS` |
 
 The backlight is always on as shipped. To dim it, cut solder jumper SJ2 between pads 1
