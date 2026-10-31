@@ -244,15 +244,15 @@ and look at them myself.
 
 - [x] 0. Get the Olimex board files, take out the outline, holes and UEXT
       position, and note the numbers to measure.
-- [ ] 1. (schematic, ERC, pin check and placement done; routing open) KiCad project from a Python generator. Schematic with standard
-      library symbols, PCB placed and routed with `pcbnew`. ERC/DRC/parity
-      clean.
-- [ ] 2. Pin-by-pin net check, power check and mechanical check scripts.
-      Renders and a 1:1 PDF.
-- [ ] 3. Gerber/drill/STEP/DXF export, BOM (+ CPL).
-- [ ] 4. OpenSCAD case using the outline from step 3. Interference, access,
-      sensor-chamber, mesh and printability checks. Renders.
-- [ ] 5. Fit frame STL for the test print.
+- [x] 1. KiCad project generated from `scripts/design.py`: schematic, placed
+      and routed board. ERC 0, DRC 0 errors / 0 unconnected / parity clean.
+- [x] 2. `check_sch.py` (186 pins), `check_board.py` (socket nets, Waveshare
+      geometry, power path, edge connectors). Renders and a 1:1 PDF.
+- [x] 3. `scripts/export_fab.sh`: Gerber zip, drill, BOM, STEP, 1:1 PDF.
+- [x] 4. OpenSCAD case (`../openscad/EnlightenedDisplay`), geometry from
+      the KiCad board. `tools/check.py`: 5 collision checks and 5 print
+      checks, all passing.
+- [x] 5. Fit frame and PCB dummy STLs for the test print.
 - [ ] 6. After your measurements and test print: adjust, final STLs, order
       the PCB.
 
@@ -297,3 +297,59 @@ and look at them myself.
   the middle.
 - Mounting holes (GND-plated, M3): (31.5, 18), (31.5, 52.5), (44, 40),
   (95, 58), measured from the back-left corner.
+
+## Status and test prints (2026-10-31)
+
+**Routing.** Freerouting couldn't be used: downloading and running the jar
+was blocked. `scripts/route.py` is a small A* grid router of our own: 0.125
+mm grid, top layer horizontal and bottom layer vertical by preference,
+per-net widths. Power is 0.8 mm (VBUS, +5V), 0.6 mm (DO outputs, ESP_5V) and
+0.5 mm (+3V3); signals are 0.25 mm. Power tracks narrow to 0.3 mm only within
+1.5 mm of the fine-pitch USB-C and Qwiic pads. SMD GND pads get an escape
+via, and GND vias stitch the two pours together. The traces work but aren't
+pretty (staircase segments). `scripts/build.sh` runs the whole chain in
+about 1 minute.
+
+DRC warnings left (no errors):
+- Silkscreen overlaps (cosmetic).
+- 4 thermal reliefs with one spoke on one layer. Those pads connect on the
+  other layer; `starved_thermal` is set to warning in the `.kicad_pro`.
+
+**Case.** 107 x 99.5 x 78 mm (W x D x H), 4 printed parts, no supports:
+
+| STL (`../openscad/EnlightenedDisplay/out/`) | Print | Purpose |
+| --- | --- | --- |
+| `fit_frame.stl` | 98 x 62 x 6 mm, face down, ~30 min | display pocket, window, 4 screw holes |
+| `pcb_dummy.stl` | 101 x 64 x 11 mm, flat | carrier outline with socket pin holes, hole pattern and edge connector blocks |
+| `shell.stl` | upside down on its flat top | shell |
+| `base.stl` | flat | base plate with standoffs and countersunk holes |
+| `cage.stl` | partition on the bed | sensor chamber wall and roof |
+
+Regenerate with `python3 tools/check.py --bed <mm>`. It writes the STLs to
+`out/` and fails if parts collide or need support.
+
+**Test-print order:**
+1. Fit frame: put the display in. The panel must not touch the window edge
+   (0.6 mm gap) and the 4 holes must line up.
+2. PCB dummy: push the ESP32 board's soldered header pins into the two hole
+   rows and check that the 4 holes and the board edges match.
+3. Shell + base + cage with the dummy inside: openings at the back and right
+   versus the connector blocks.
+
+**Screws:**
+- Carrier and base: 4x M3 x 20 countersunk, from below through base,
+  standoff and PCB into the columns.
+- Front bosses: 2x M3 x 8 countersunk.
+- Display: 4x M3 x 6 pan head into the front wall (2.5 mm pilot holes,
+  self-tapping).
+
+**Assumptions to check on the real parts:**
+- `panelOffset` / `visibleOffset` (where the panel and its visible area sit
+  on the display PCB) are 0 = centred. Measure.
+- `lcdHeader`: the UEXT box header is assumed near the lower long edge,
+  right of centre, in landscape (from the Rev B board file). If the display
+  is mounted the other way round, the firmware needs `DisplayRotation` 3
+  instead of 1.
+- Dev board: assumed 11 mm above the carrier (socket 8.5 + header spacer
+  2.5), USB-C centred across its width.
+- Plug sizes: USB-C overmold 12.4 x 6.6, MC 1,5 plugs 11 mm high.
