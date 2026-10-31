@@ -52,6 +52,7 @@ void test_touch_report_with_pen_up_is_still_a_report();
 void test_touch_filler_bytes_are_not_a_report();
 void test_touch_maps_corners_in_portrait_and_landscape();
 void test_touch_outside_the_calibrated_range_is_clamped();
+void test_touch_backoff_doubles_up_to_ten_seconds();
 void test_night_window_wraps_midnight();
 void test_brightness_follows_day_and_night();
 void test_brightness_without_a_clock_is_day_brightness();
@@ -186,6 +187,7 @@ int main()
   RUN_TEST(test_touch_filler_bytes_are_not_a_report);
   RUN_TEST(test_touch_maps_corners_in_portrait_and_landscape);
   RUN_TEST(test_touch_outside_the_calibrated_range_is_clamped);
+  RUN_TEST(test_touch_backoff_doubles_up_to_ten_seconds);
   RUN_TEST(test_night_window_wraps_midnight);
   RUN_TEST(test_brightness_follows_day_and_night);
   RUN_TEST(test_brightness_without_a_clock_is_day_brightness);

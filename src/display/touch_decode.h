@@ -53,6 +53,14 @@ namespace touch
         int y;
     };
 
+    // Pause after a failed read. The AR1021 stretches the clock while it
+    // wakes from sleep, a read that hits that times out, and each timeout
+    // blocks loop() for about a second. Doubles from 1 s to 10 s; a good
+    // read starts over. `current` is the last pause, 0 for none.
+    constexpr unsigned long kMinBackoffMs = 1000;
+    constexpr unsigned long kMaxBackoffMs = 10000;
+    unsigned long nextBackoffMs(unsigned long current);
+
     // Maps a raw report to screen coordinates for `rotation` 0..3 (the
     // LovyanGFX setRotation() value). Clamped to the screen.
     Point mapToScreen(const RawTouch &raw, const Calibration &calibration, int rotation);

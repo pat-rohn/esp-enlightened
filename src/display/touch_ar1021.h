@@ -38,6 +38,9 @@ namespace display
         bool m_LongPressSent;
         unsigned long m_PenDownSince;
         touch::Point m_LastPoint;
+        unsigned long m_BackoffMs;
+        unsigned long m_PausedUntil;
+        unsigned long m_FailedReads;
     };
 }
 
