@@ -18,7 +18,10 @@ namespace display
                                                  m_PenDown(false),
                                                  m_LongPressSent(false),
                                                  m_PenDownSince(0),
-                                                 m_LastPoint{0, 0}
+                                                 m_LastPoint{0, 0},
+                                                 m_BackoffMs(0),
+                                                 m_PausedUntil(0),
+                                                 m_FailedReads(0)
     {
     }
 
@@ -35,6 +38,12 @@ namespace display
 
     CTouchAr1021::Gesture CTouchAr1021::poll()
     {
+        const unsigned long now = millis();
+        if (static_cast<long>(now - m_PausedUntil) < 0)
+        {
+            return Gesture::None;
+        }
+
         uint8_t bytes[touch::kReportLength];
         const size_t received = m_Wire.requestFrom(touch::kAr1021Address, static_cast<uint8_t>(touch::kReportLength));
         size_t count = 0;
@@ -42,13 +51,24 @@ namespace display
         {
             bytes[count++] = m_Wire.read();
         }
+        if (received != touch::kReportLength)
+        {
+            // Bus error, usually a timeout: back off instead of paying for
+            // the next one 40 ms later.
+            m_BackoffMs = touch::nextBackoffMs(m_BackoffMs);
+            m_PausedUntil = millis() + m_BackoffMs;
+            ++m_FailedReads;
+            Serial.printf("Touch read failed (%lu so far), pausing %lu ms\n", m_FailedReads, m_BackoffMs);
+            return Gesture::None;
+        }
+        m_BackoffMs = 0;
+
         touch::RawTouch raw{};
-        if (received != touch::kReportLength || !touch::decodeReport(bytes, count, raw))
+        if (!touch::decodeReport(bytes, count, raw))
         {
             return Gesture::None;
         }
 
-        const unsigned long now = millis();
         if (raw.penDown)
         {
             m_LastPoint = touch::mapToScreen(raw, m_Calibration, m_Rotation);
