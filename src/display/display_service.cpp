@@ -2,6 +2,7 @@
 
 #if ENABLE_DISPLAY
 
+#include <WiFi.h>
 #include <time.h>
 
 #include "backlight.h"
@@ -10,6 +11,7 @@
 #include "panel.h"
 #include "sensors/sensors.h"
 #include "touch_ar1021.h"
+#include "version.h"
 
 namespace display
 {
@@ -23,6 +25,10 @@ namespace display
         // slowly enough that once a second is smooth.
         constexpr unsigned long kSunriseRepaintMs = 1000;
         constexpr size_t kMaxSensorTiles = 6;
+        // The info screen goes back on its own, and refreshes the live values
+        // (signal, uptime) while it is shown.
+        constexpr unsigned long kInfoMs = 30000;
+        constexpr unsigned long kInfoRepaintMs = 2000;
 
         const char *const kWeekdays[] = {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"};
 
@@ -78,6 +84,8 @@ namespace display
           m_LastAutoSwitch(0),
           m_WokenUntil(0),
           m_LastSunriseRepaint(0),
+          m_InfoSince(0),
+          m_LastInfoRepaint(0),
           m_Brightness(-1),
           m_Mode(-1),
           m_DrawnMinute(-1),
@@ -133,6 +141,11 @@ namespace display
     void CDisplayService::setStatusText(const String &text)
     {
         m_StatusText = text;
+    }
+
+    void CDisplayService::setLinkStatusSource(std::function<LinkStatus()> source)
+    {
+        m_LinkStatus = source;
     }
 
     void CDisplayService::loop()
@@ -199,7 +212,20 @@ namespace display
         {
             m_WokenUntil = millis() + kWakeMs;
         }
-        m_UserScreen = m_UserScreen == Screen::Clock ? Screen::Sensors : Screen::Clock;
+        // Clock -> sensors -> info -> clock.
+        if (m_UserScreen == Screen::Clock)
+        {
+            m_UserScreen = Screen::Sensors;
+        }
+        else if (m_UserScreen == Screen::Sensors)
+        {
+            m_UserScreen = Screen::Info;
+            m_InfoSince = millis();
+        }
+        else
+        {
+            m_UserScreen = Screen::Clock;
+        }
         m_LastAutoSwitch = millis();
         draw(false);
     }
@@ -236,8 +262,17 @@ namespace display
         if (settings.Mode != m_Mode)
         {
             m_Mode = settings.Mode;
-            m_UserScreen = m_Mode == configuration::DisplayModeSensors ? Screen::Sensors : Screen::Clock;
+            m_UserScreen = modeScreen();
             m_LastAutoSwitch = millis();
+        }
+        if (m_UserScreen == Screen::Info)
+        {
+            if (millis() - m_InfoSince >= kInfoMs)
+            {
+                m_UserScreen = modeScreen();
+                m_LastAutoSwitch = millis();
+            }
+            return m_UserScreen;
         }
         if (m_Mode == configuration::DisplayModeAuto && millis() - m_LastAutoSwitch >= kAutoSwitchMs)
         {
@@ -245,6 +280,11 @@ namespace display
             m_LastAutoSwitch = millis();
         }
         return m_UserScreen;
+    }
+
+    CDisplayService::Screen CDisplayService::modeScreen() const
+    {
+        return m_Mode == configuration::DisplayModeSensors ? Screen::Sensors : Screen::Clock;
     }
 
     void CDisplayService::draw(bool force)
@@ -264,6 +304,9 @@ namespace display
             break;
         case Screen::Sensors:
             drawSensors(force);
+            break;
+        case Screen::Info:
+            drawInfo(force);
             break;
         case Screen::Sunrise:
             drawSunrise(force);
@@ -433,6 +476,98 @@ namespace display
             panel.drawString(unit, unitX, valueY);
             panel.setTextDatum(textdatum_t::middle_center);
         }
+        panel.endWrite();
+    }
+
+    void CDisplayService::drawInfo(bool force)
+    {
+        if (!force && millis() - m_LastInfoRepaint < kInfoRepaintMs)
+        {
+            return;
+        }
+        m_LastInfoRepaint = millis();
+
+        const configuration::Configuration &config = configman::getConfig();
+        const LinkStatus link = m_LinkStatus ? m_LinkStatus() : LinkStatus{false, config.UseMQTT, false};
+        const bool connected = !link.accessPoint && WiFi.status() == WL_CONNECTED;
+        const int rssi = connected ? WiFi.RSSI() : 0;
+        const int quality = display_policy::wifiQuality(rssi);
+        const display_policy::Uptime up = display_policy::uptime(millis() / 1000);
+
+        String wifi;
+        String signal = "-";
+        if (link.accessPoint)
+        {
+            wifi = "Access point " + config.WiFiName;
+        }
+        else if (connected)
+        {
+            wifi = WiFi.SSID();
+            signal = String(rssi) + " dBm  " + String(quality) + " %";
+        }
+        else
+        {
+            wifi = "not connected";
+        }
+        String uptime = String(up.days) + "d " + twoDigits(up.hours) + ":" + twoDigits(up.minutes) + ":" +
+                        twoDigits(up.seconds);
+        const char *mqtt = !link.mqttEnabled ? "off" : link.mqttConnected ? "connected" : "not connected";
+        const IPAddress ip = link.accessPoint ? WiFi.softAPIP() : WiFi.localIP();
+
+        const String rows[][2] = {
+            {"Name", config.SensorID},
+            {"Host", config.SensorID + ".local"},
+            {"IP", ip.toString()},
+            {"Wi-Fi", wifi},
+            {"Signal", signal},
+            {"MAC", WiFi.macAddress()},
+            {"MQTT", mqtt},
+            {"Time", m_TimeHelper != nullptr && m_TimeHelper->isTimeSet() ? "synced" : "not synced"},
+            {"Uptime", uptime},
+            {"Firmware", getFirmwareVersion()},
+            {"Free heap", String(ESP.getFreeHeap() / 1024) + " kB"},
+        };
+        const int rowCount = sizeof(rows) / sizeof(rows[0]);
+
+        CPanel &panel = *m_Panel;
+        const display_policy::Theme theme = display_policy::theme(m_DrawnNight);
+        const int width = panel.width();
+        const int height = panel.height();
+        const int rowHeight = height / rowCount;
+        const int valueX = 92;
+        panel.startWrite();
+        if (force)
+        {
+            panel.fillScreen(theme.background);
+        }
+        panel.setTextSize(1);
+        panel.setFont(&fonts::FreeSans9pt7b);
+        panel.setTextDatum(textdatum_t::middle_left);
+        for (int i = 0; i < rowCount; ++i)
+        {
+            const int y = i * rowHeight + rowHeight / 2;
+            if (force)
+            {
+                panel.setTextColor(theme.accent, theme.background);
+                panel.drawString(rows[i][0], 6, y);
+            }
+            panel.setTextColor(theme.foreground, theme.background);
+            // Padding clears what a longer value left behind.
+            panel.setTextPadding(width - valueX);
+            panel.drawString(rows[i][1], valueX, y);
+            panel.setTextPadding(0);
+        }
+
+        // Signal bars at the right of the signal row.
+        const int bars = display_policy::wifiBars(quality);
+        const int barsY = 4 * rowHeight + rowHeight / 2 + 7;
+        for (int bar = 0; bar < 4; ++bar)
+        {
+            const int barHeight = 4 + bar * 4;
+            const int x = width - 34 + bar * 7;
+            panel.fillRect(x, barsY - barHeight, 5, barHeight, bar < bars ? theme.accent : theme.muted);
+        }
+        panel.setTextDatum(textdatum_t::middle_center);
         panel.endWrite();
     }
 

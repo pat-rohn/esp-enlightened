@@ -375,6 +375,13 @@ void configureDevice()
     {
       displayService.reset();
     }
+    else
+    {
+      displayService->setLinkStatusSource([]() {
+        return display::LinkStatus{isAccessPoint, configman::getConfig().UseMQTT,
+                                   mqttClient != nullptr && mqttClient->connected()};
+      });
+    }
   }
 #endif
   button_inputs::button1.pin = configman::getConfig().Button1;

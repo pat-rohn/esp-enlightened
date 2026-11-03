@@ -18,7 +18,16 @@ namespace display
     class CBacklight;
     class CTouchAr1021;
 
-    // Clock, sensor and sunrise screens on the MOD-LCD2.8RTP.
+    // What the display cannot read itself: the main loop owns the access
+    // point and the MQTT client.
+    struct LinkStatus
+    {
+        bool accessPoint;
+        bool mqttEnabled;
+        bool mqttConnected;
+    };
+
+    // Clock, sensor, info and sunrise screens on the MOD-LCD2.8RTP.
     //
     // Everything here touches SPI or I2C, so it runs from loop() only; the
     // web task never draws. Pins and rotation are read once in begin(); mode,
@@ -39,12 +48,15 @@ namespace display
         // Shown on the clock face while there is no time yet (e.g. the
         // access point address during setup).
         void setStatusText(const String &text);
+        // Source of the access point and MQTT state on the info screen.
+        void setLinkStatusSource(std::function<LinkStatus()> source);
 
     private:
         enum class Screen
         {
             Clock,
             Sensors,
+            Info,
             Sunrise,
         };
 
@@ -54,7 +66,9 @@ namespace display
         void draw(bool force);
         void drawClock(bool force);
         void drawSensors(bool force);
+        void drawInfo(bool force);
         void drawSunrise(bool force);
+        Screen modeScreen() const;
         bool isNight() const;
 
         CTimeHelper *m_TimeHelper;
@@ -65,6 +79,7 @@ namespace display
         std::unique_ptr<CTouchAr1021> m_Touch;
         bool m_HasTouch;
         String m_StatusText;
+        std::function<LinkStatus()> m_LinkStatus;
 
         Screen m_Screen;
         // Screen the user picked by tapping, in clock or sensor mode.
@@ -74,6 +89,8 @@ namespace display
         unsigned long m_LastAutoSwitch;
         unsigned long m_WokenUntil;
         unsigned long m_LastSunriseRepaint;
+        unsigned long m_InfoSince;
+        unsigned long m_LastInfoRepaint;
         int m_Brightness;
         int m_Mode;
 
