@@ -65,6 +65,7 @@ namespace display
         Screen wantedScreen();
         void draw(bool force);
         void drawClock(bool force);
+        void drawSensorLine(int y, bool stale);
         void drawSensors(bool force);
         void drawInfo(bool force);
         void drawSunrise(bool force);

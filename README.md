@@ -130,7 +130,8 @@ platform. A wrong token fails with `Authentication Failed`.
 ESP32 builds with `-D ENABLE_DISPLAY=1` (the `featheresp32` and ESP32-S3 example envs)
 drive a [MOD-LCD2.8RTP](https://github.com/OLIMEX/MOD-LCD2.8RTP) 2.8" touch screen on
 its UEXT connector. It shows a clock with the next alarm, the device's own sensor values,
-or both in turn. During the sunrise it brightens along with the LEDs, and a touch stops
+or both in turn. With a sensor, the clock also shows up to three readings in a line at
+the bottom (greyed out when they are stale). During the sunrise it brightens along with the LEDs, and a touch stops
 the alarm. Only Rev B, with the AR1021 touch controller, is supported.
 
 Set `DisplayType` to 1 and the pins in the settings. Wiring for the `featheresp32` env
