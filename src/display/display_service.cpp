@@ -25,6 +25,8 @@ namespace display
         // slowly enough that once a second is smooth.
         constexpr unsigned long kSunriseRepaintMs = 1000;
         constexpr size_t kMaxSensorTiles = 6;
+        // Values in the line under the clock; more do not fit the width.
+        constexpr size_t kMaxClockSensors = 3;
         // The info screen goes back on its own, and refreshes the live values
         // (signal, uptime) while it is shown.
         constexpr unsigned long kInfoMs = 30000;
@@ -68,6 +70,26 @@ namespace display
                 return String(static_cast<long>(value));
             }
             return String(value, 1);
+        }
+
+        // Readings older than three measure intervals are shown greyed out.
+        bool sensorsStale(long age)
+        {
+            const long interval = configman::getConfig().MeasureInterval;
+            return age < 0 || age > 3 * (interval > 0 ? interval : 30);
+        }
+
+        std::vector<const sensor::SensorData *> validSensors(size_t limit)
+        {
+            std::vector<const sensor::SensorData *> shown;
+            for (const auto &entry : sensor::getCachedValues())
+            {
+                if (entry.second.isValid && shown.size() < limit)
+                {
+                    shown.push_back(&entry.second);
+                }
+            }
+            return shown;
         }
     }
 
@@ -325,12 +347,19 @@ namespace display
             localtime_r(&now, &local);
             minuteOfDay = local.tm_hour * 60 + local.tm_min;
         }
-        if (!force && minuteOfDay == m_DrawnMinute && m_StatusText == m_DrawnStatus)
+        const long age = sensor::getCachedValuesAgeSeconds();
+        const bool stale = sensorsStale(age);
+        // A fresh measurement resets the age.
+        const bool fresh = age >= 0 && (m_DrawnSensorAge < 0 || age < m_DrawnSensorAge);
+        m_DrawnSensorAge = age;
+        if (!force && !fresh && stale == m_DrawnStale && minuteOfDay == m_DrawnMinute &&
+            m_StatusText == m_DrawnStatus)
         {
             return;
         }
         m_DrawnMinute = minuteOfDay;
         m_DrawnStatus = m_StatusText;
+        m_DrawnStale = stale;
 
         CPanel &panel = *m_Panel;
         const display_policy::Theme theme = display_policy::theme(m_DrawnNight);
@@ -387,21 +416,78 @@ namespace display
                         " " + clockText(next.minutes / 60, next.minutes % 60);
             }
         }
-        panel.setTextColor(theme.accent, theme.background);
-        panel.drawString(alarm, width / 2, height * 17 / 20);
+        // Status (address, setup hints) only matters until the clock runs,
+        // so it takes the alarm's line, which is empty without a time.
+        if (timeKnown)
+        {
+            panel.setTextColor(theme.accent, theme.background);
+            panel.drawString(alarm, width / 2, height * 17 / 20);
+        }
+        else
+        {
+            panel.setTextColor(theme.muted, theme.background);
+            panel.drawString(m_StatusText, width / 2, height * 17 / 20);
+        }
 
-        // Status (address, setup hints) only matters until the clock runs.
-        panel.setTextColor(theme.muted, theme.background);
-        panel.drawString(timeKnown ? String("") : m_StatusText, width / 2, height - 12);
+        drawSensorLine(height - 12, stale);
         panel.setTextPadding(0);
         panel.endWrite();
+    }
+
+    // The device's own readings in one line at the bottom of the clock, so
+    // they are always in view when there is a sensor.
+    void CDisplayService::drawSensorLine(int y, bool stale)
+    {
+        CPanel &panel = *m_Panel;
+        const display_policy::Theme theme = display_policy::theme(m_DrawnNight);
+        const int width = panel.width();
+        panel.setTextSize(1);
+        panel.setFont(&fonts::FreeSans9pt7b);
+        panel.fillRect(0, y - 11, width, 22, theme.background);
+
+        const std::vector<const sensor::SensorData *> shown = validSensors(kMaxClockSensors);
+        if (shown.empty())
+        {
+            return;
+        }
+        constexpr int kGap = 18;
+        constexpr int kUnitSpace = 3;
+        std::vector<String> values;
+        std::vector<String> units;
+        int total = 0;
+        for (const sensor::SensorData *data : shown)
+        {
+            values.push_back(valueText(data->value));
+            units.push_back(unitText(data->unit));
+            // The fonts are ASCII only, so the degree sign is a drawn circle.
+            const int degree = data->unit == "*C" ? 6 : 0;
+            total += panel.textWidth(values.back()) + kUnitSpace + degree + panel.textWidth(units.back());
+        }
+        total += kGap * (static_cast<int>(shown.size()) - 1);
+
+        const uint16_t color = stale ? theme.muted : theme.foreground;
+        panel.setTextColor(color, theme.background);
+        panel.setTextDatum(textdatum_t::middle_left);
+        int x = (width - total) / 2;
+        for (size_t i = 0; i < shown.size(); ++i)
+        {
+            panel.drawString(values[i], x, y);
+            x += panel.textWidth(values[i]) + kUnitSpace;
+            if (shown[i]->unit == "*C")
+            {
+                panel.drawCircle(x + 2, y - 5, 2, color);
+                x += 6;
+            }
+            panel.drawString(units[i], x, y);
+            x += panel.textWidth(units[i]) + kGap;
+        }
+        panel.setTextDatum(textdatum_t::middle_center);
     }
 
     void CDisplayService::drawSensors(bool force)
     {
         const long age = sensor::getCachedValuesAgeSeconds();
-        const long interval = configman::getConfig().MeasureInterval;
-        const bool stale = age < 0 || age > 3 * (interval > 0 ? interval : 30);
+        const bool stale = sensorsStale(age);
         // A fresh measurement resets the age.
         const bool fresh = age >= 0 && (m_DrawnSensorAge < 0 || age < m_DrawnSensorAge);
         m_DrawnSensorAge = age;
@@ -420,15 +506,7 @@ namespace display
         panel.setTextSize(1);
         panel.setTextDatum(textdatum_t::middle_center);
 
-        const std::map<String, sensor::SensorData> &values = sensor::getCachedValues();
-        std::vector<const sensor::SensorData *> shown;
-        for (const auto &entry : values)
-        {
-            if (entry.second.isValid && shown.size() < kMaxSensorTiles)
-            {
-                shown.push_back(&entry.second);
-            }
-        }
+        const std::vector<const sensor::SensorData *> shown = validSensors(kMaxSensorTiles);
         if (shown.empty())
         {
             panel.setFont(&fonts::FreeSans12pt7b);
