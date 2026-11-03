@@ -104,6 +104,42 @@ namespace display_policy
         return static_cast<uint16_t>(((color.r & 0xF8) << 8) | ((color.g & 0xFC) << 3) | (color.b >> 3));
     }
 
+    int wifiQuality(int rssi)
+    {
+        if (rssi >= 0 || rssi <= -100)
+        {
+            return 0;
+        }
+        if (rssi >= -50)
+        {
+            return 100;
+        }
+        return 2 * (rssi + 100);
+    }
+
+    int wifiBars(int quality)
+    {
+        if (quality <= 0)
+        {
+            return 0;
+        }
+        if (quality >= 75)
+        {
+            return 4;
+        }
+        return quality / 25 + 1;
+    }
+
+    Uptime uptime(unsigned long seconds)
+    {
+        Uptime result{};
+        result.days = static_cast<long>(seconds / 86400);
+        result.hours = static_cast<int>(seconds / 3600 % 24);
+        result.minutes = static_cast<int>(seconds / 60 % 60);
+        result.seconds = static_cast<int>(seconds % 60);
+        return result;
+    }
+
     Theme theme(bool night)
     {
         if (night)

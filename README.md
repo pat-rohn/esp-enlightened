@@ -148,8 +148,11 @@ and 2 and bridge pads 2 and 3. UEXT pin 3 then switches the backlight (low = on)
 night brightness applies. Without the change, leave `DisplayBacklight` at -1; night mode
 then only uses dim colours.
 
-Touch: a tap switches between clock and sensors, or wakes a screen set to 0 % at
-night. A long press acts like button 1.
+Touch: a tap steps through clock, sensors and an info screen, or wakes a screen set to
+0 % at night. A long press acts like button 1. The info screen shows the name, host
+name, IP address, Wi-Fi network and signal (dBm, % and bars), MAC address, MQTT and
+time sync state, uptime, firmware version and free heap. It goes back to the clock or
+sensor screen after 30 s.
 
 ## Known Hardware Caveat
 On ESP32-S3 R8 modules, do **not** enable octal PSRAM (`qio_opi`) while using GPIO 33–37

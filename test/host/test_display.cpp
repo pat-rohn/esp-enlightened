@@ -196,3 +196,35 @@ void test_next_alarm_is_today_tomorrow_or_next_week()
   active[0] = false;
   TEST_ASSERT_FALSE(display_policy::nextAlarm(active, minutes, 0, 0).exists);
 }
+
+void test_wifi_quality_is_linear_between_minus_100_and_minus_50_dbm()
+{
+  TEST_ASSERT_EQUAL_INT(0, display_policy::wifiQuality(-100));
+  TEST_ASSERT_EQUAL_INT(0, display_policy::wifiQuality(-110));
+  TEST_ASSERT_EQUAL_INT(50, display_policy::wifiQuality(-75));
+  TEST_ASSERT_EQUAL_INT(78, display_policy::wifiQuality(-61));
+  TEST_ASSERT_EQUAL_INT(100, display_policy::wifiQuality(-50));
+  TEST_ASSERT_EQUAL_INT(100, display_policy::wifiQuality(-30));
+  // The ESP32 reports 0 dBm without a link.
+  TEST_ASSERT_EQUAL_INT(0, display_policy::wifiQuality(0));
+}
+
+void test_wifi_bars_go_from_none_to_four()
+{
+  TEST_ASSERT_EQUAL_INT(0, display_policy::wifiBars(0));
+  TEST_ASSERT_EQUAL_INT(1, display_policy::wifiBars(10));
+  TEST_ASSERT_EQUAL_INT(2, display_policy::wifiBars(25));
+  TEST_ASSERT_EQUAL_INT(3, display_policy::wifiBars(50));
+  TEST_ASSERT_EQUAL_INT(4, display_policy::wifiBars(75));
+  TEST_ASSERT_EQUAL_INT(4, display_policy::wifiBars(100));
+}
+
+void test_uptime_splits_into_days_hours_minutes_seconds()
+{
+  const display_policy::Uptime up = display_policy::uptime(3 * 86400 + 4 * 3600 + 5 * 60 + 6);
+  TEST_ASSERT_EQUAL_INT(3, up.days);
+  TEST_ASSERT_EQUAL_INT(4, up.hours);
+  TEST_ASSERT_EQUAL_INT(5, up.minutes);
+  TEST_ASSERT_EQUAL_INT(6, up.seconds);
+  TEST_ASSERT_EQUAL_INT(0, display_policy::uptime(59).minutes);
+}

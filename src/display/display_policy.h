@@ -73,6 +73,23 @@ namespace display_policy
         uint16_t muted;
     };
 
+    // Wi-Fi signal from RSSI (dBm) to 0..100 %: -100 dBm and below is 0,
+    // -50 dBm and above is 100, linear in between. 0 dBm means no link.
+    int wifiQuality(int rssi);
+
+    // Signal bars 0..4 for the info screen, from wifiQuality().
+    int wifiBars(int quality);
+
+    // Uptime split into days, hours, minutes and seconds.
+    struct Uptime
+    {
+        long days;
+        int hours;
+        int minutes;
+        int seconds;
+    };
+    Uptime uptime(unsigned long seconds);
+
     // Night uses dark red on black, which keeps the clock readable without
     // lighting the room, and is all the dimming an unmodified board has.
     Theme theme(bool night);
