@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "backlight.h"
-#include "config.h"
+#include "configman.h"
 #include "display_policy.h"
 #include "panel.h"
 #include "readings.h"

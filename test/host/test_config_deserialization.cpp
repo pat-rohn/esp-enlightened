@@ -27,9 +27,9 @@ namespace ArduinoJson
   };
 }
 
-#include "../../../src/config_store.cpp"
-#include "../../../src/domain/configuration_codec.cpp"
-#include "../../../src/config.cpp"
+#include "../../../lib/core/src/config_store.cpp"
+#include "../../../lib/core/src/domain/configuration_codec.cpp"
+#include "../../../lib/core/src/configman.cpp"
 
 namespace
 {
@@ -408,7 +408,7 @@ void test_strict_mode_refuses_a_wrong_typed_field()
   TEST_ASSERT_TRUE(std::string(error.c_str()).find("NumberOfLEDs") != std::string::npos);
 }
 
-// The stored file is already-accepted data, and refusing it makes config.cpp
+// The stored file is already-accepted data, and refusing it makes configman.cpp
 // overwrite it with defaults -- Wi-Fi credentials included. So a bad field
 // keeps its stored value and the document still loads.
 void test_lenient_mode_keeps_the_stored_value_for_a_wrong_typed_field()
@@ -577,7 +577,7 @@ void test_strict_mode_refuses_a_config_with_an_unreadable_alarm_time()
 void test_lenient_mode_keeps_the_stored_alarm_time_and_still_loads()
 {
   // Reading the device's own configuration must not fail over one field:
-  // config.cpp answers a failed load by overwriting the file with defaults,
+  // configman.cpp answers a failed load by overwriting the file with defaults,
   // which would take the Wi-Fi credentials with it.
   configman::Configuration existing;
   existing.AlarmSettings.DaySettings[configman::Monday].AlarmTime =

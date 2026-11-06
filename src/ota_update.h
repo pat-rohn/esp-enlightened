@@ -1,7 +1,7 @@
 #ifndef OTA_UPDATE_H
 #define OTA_UPDATE_H
 
-#include "config.h"
+#include "configman.h"
 
 namespace ota_update
 {

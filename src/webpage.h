@@ -24,7 +24,7 @@
 #include <ESP8266HTTPClient.h>
 #endif /* ESP8266 */
 
-#include "config.h"
+#include "configman.h"
 
 namespace webpage
 {

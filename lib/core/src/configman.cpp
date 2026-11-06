@@ -1,4 +1,4 @@
-#include "config.h"
+#include "configman.h"
 #include "config_store.h"
 
 namespace configman

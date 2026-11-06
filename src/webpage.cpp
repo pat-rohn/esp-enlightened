@@ -4,7 +4,7 @@
 #include <sstream>
 #include <ArduinoJson.h>
 #include <array>
-#include "config.h"
+#include "configman.h"
 #include "timehelper.h"
 #include "version.h"
 #include "web_assets.generated.h"

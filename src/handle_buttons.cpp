@@ -3,7 +3,7 @@
 #include "events.h"
 #include "led/button_inputs.h"
 #include "mqtt_events.h"
-#include "config.h"
+#include "configman.h"
 #include "domain/deadline.h"
 
 light_level level = light_level::off;

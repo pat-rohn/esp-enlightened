@@ -1,6 +1,6 @@
 #include "serial_console.h"
 
-#include "config.h"
+#include "configman.h"
 
 namespace serial_console
 {

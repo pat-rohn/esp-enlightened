@@ -8,7 +8,7 @@
 #include <set>
 // #include "Adafruit_SGP30.h"
 // #include <WEMOS_SHT3X.h>
-#include "config.h"
+#include "configman.h"
 #include "sensors/watersensor.h"
 #include "sensors/windsensor.h"
 #include <SoftwareSerial.h>
