@@ -6,6 +6,7 @@
 #include <vector>
 #include <Arduino.h>
 #include "timehelper.h"
+#include "uplink/ingest_codec.h"
 
 namespace timeseries
 {
@@ -39,44 +40,8 @@ namespace timeseries
         String m_Name;
     };
 
-    struct Sensor
-    {
-        String Name;
-        double Offset;
-
-        Sensor()
-        {
-        }
-        Sensor(const String &name, double offset)
-        {
-            this->Name = name;
-            this->Offset = offset;
-        }
-    };
-
-    struct DeviceDesc
-    {
-        String Name;
-        std::vector<String> Sensors;
-        String Description;
-        DeviceDesc(const String &name, const String &desc)
-        {
-            this->Name = name;
-            this->Description = desc;
-        }
-    };
-
-    struct DeviceHealth
-    {
-        String Device;
-        String BootID;
-        String FirmwareVersion;
-        unsigned long UptimeSeconds;
-        unsigned long FreeHeapBytes;
-        int WiFiRSSI;
-        bool TimeSynced;
-        long SensorAgeSeconds;
-    };
+    using DeviceDesc = ingest::DeviceDesc;
+    using DeviceHealth = ingest::DeviceHealth;
 
     class CTimeseries
     {

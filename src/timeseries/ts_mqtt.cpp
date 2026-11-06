@@ -3,7 +3,6 @@
 #include "ts_mqtt.h"
 #include <ArduinoJson.h>
 #include "timeseries.h"
-#include <Ticker.h>
 
 using namespace timeseries;
 namespace ts_mqtt
@@ -75,18 +74,11 @@ namespace ts_mqtt
         }
         else
         {
-            JsonDocument doc;
-            doc["device"] = health.Device;
-            doc["boot_id"] = health.BootID;
-            doc["firmware_version"] = health.FirmwareVersion;
-            doc["uptime_seconds"] = health.UptimeSeconds;
-            doc["free_heap_bytes"] = health.FreeHeapBytes;
-            doc["wifi_rssi"] = health.WiFiRSSI;
-            doc["time_synced"] = health.TimeSynced;
-            doc["sensor_age_seconds"] = health.SensorAgeSeconds;
-
+            const String body = ingest::encodeHealth(health);
             const String topic = "iotedge/" + health.Device + "/health";
-            mqttReported = publishJson(m_Client, topic, doc);
+            m_Client->beginMessage(topic, static_cast<unsigned long>(body.length()), true);
+            m_Client->print(body);
+            mqttReported = m_Client->endMessage() == 1;
             if (mqttReported)
             {
                 m_Client->beginMessage("iotedge/" + health.Device + "/availability", true);

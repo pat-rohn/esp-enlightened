@@ -1,18 +1,7 @@
 
 
 #include "timeseries.h"
-#include <ArduinoJson.h>
-#include "domain/ingest_auth.h"
-
-#ifdef ESP8266
-#include <ESP8266WiFi.h>
-#include <ESP8266HTTPClient.h>
-#endif /* ESP8266 */
-
-#ifdef ESP32
-#include "WiFi.h"
-#include <HTTPClient.h>
-#endif /* ESP32 */
+#include "uplink/http_post.h"
 
 namespace timeseries
 {
@@ -21,89 +10,31 @@ namespace timeseries
         Serial.printf("Timeseries Server: %s\n", timeseriesAddress.c_str());
         m_TimeHelper = timehelper;
 
-        // ServerAddress may already carry its scheme; only a bare host:port gets http://.
-        m_ServerAddress = timeseriesAddress.indexOf("://") >= 0 ? timeseriesAddress
-                                                                : "http://" + timeseriesAddress;
+        m_ServerAddress = ingest::serverUrl(timeseriesAddress);
     };
     
 
     bool CTimeseries::initDevice(const DeviceDesc &device)
     {
-        JsonDocument doc;
-        JsonObject devObj = doc["Device"].to<JsonObject>();
-        devObj["Name"] = device.Name;
-        devObj["Description"] = device.Description;
-        JsonArray sensors = devObj["Sensors"].to<JsonArray>();
-        for (const auto &s : device.Sensors)
-        {
-            sensors.add(s);
-        }
+        const String body = ingest::encodeInitDevice(device);
         Serial.print("initDevice: ");
-        Serial.println(doc.as<String>());
-        return postData(doc.as<String>(), "/init-device");
+        Serial.println(body);
+        return postData(body, "/init-device");
     }
 
     bool CTimeseries::reportHealth(const DeviceHealth &health)
     {
-        JsonDocument doc;
-        doc["device"] = health.Device;
-        doc["boot_id"] = health.BootID;
-        doc["firmware_version"] = health.FirmwareVersion;
-        doc["uptime_seconds"] = health.UptimeSeconds;
-        doc["free_heap_bytes"] = health.FreeHeapBytes;
-        doc["wifi_rssi"] = health.WiFiRSSI;
-        doc["time_synced"] = health.TimeSynced;
-        doc["sensor_age_seconds"] = health.SensorAgeSeconds;
-        return postData(doc.as<String>(), "/monitoring/health");
+        return postData(ingest::encodeHealth(health), "/monitoring/health");
     }
 
     bool CTimeseries::postData(const String &root, const String &url)
     {
-        WiFiClient client = WiFiClient();
-        HTTPClient http;
-        String serverPath = m_ServerAddress + url;
-        Serial.println(serverPath);
-
-        http.begin(client, serverPath.c_str());
-        const String authorization = ingest_auth::authorizationHeader(m_IngestToken);
-        if (authorization.length() > 0)
-        {
-            http.addHeader("Authorization", authorization);
-        }
-        Serial.println("Post data");
-        int httpResponseCode = http.POST(root.c_str());
-
-        if (httpResponseCode >= 200 && httpResponseCode < 300)
-        {
-            Serial.print("HTTP Response code: ");
-            Serial.println(httpResponseCode);
-            String payload = http.getString();
-            Serial.println(payload);
-            http.end();
-            return true;
-        }
-        Serial.print("Error code: ");
-        Serial.println(httpResponseCode);
-        http.end();
-        return false;
+        return uplink::postJson(m_ServerAddress + url, root, m_IngestToken);
     }
 
     String CTimeseries::convertValue(double value)
     {
-        String timeseriesValue = "";
-        if (value < 0.00001)
-        {
-            timeseriesValue += String(value, 8);
-        }
-        else if (value < 0.001)
-        {
-            timeseriesValue += String(value, 5);
-        }
-        else
-        {
-            timeseriesValue += String(value, 4);
-        }
-        return timeseriesValue;
+        return ingest::formatValue(value);
     }
 
     const String brokerHost(const String &serverAddress)
