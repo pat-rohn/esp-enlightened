@@ -70,6 +70,10 @@ void test_upload_body_sends_values_as_text();
 void test_log_body();
 void test_small_values_keep_their_digits();
 void test_server_url_adds_http_only_to_a_bare_address();
+void test_protocol_init_device_vectors();
+void test_protocol_health_vectors();
+void test_protocol_upload_vectors();
+void test_protocol_log_vectors();
 
 namespace
 {
@@ -217,5 +221,9 @@ int main()
   RUN_TEST(test_log_body);
   RUN_TEST(test_small_values_keep_their_digits);
   RUN_TEST(test_server_url_adds_http_only_to_a_bare_address);
+  RUN_TEST(test_protocol_init_device_vectors);
+  RUN_TEST(test_protocol_health_vectors);
+  RUN_TEST(test_protocol_upload_vectors);
+  RUN_TEST(test_protocol_log_vectors);
   return UNITY_END();
 }
