@@ -10,22 +10,24 @@ for improving the project as a whole.
 
 One firmware image for many device roles (sensor node, LED lamp, sunrise alarm clock,
 weather station), selected at **runtime** by a JSON config stored in LittleFS
-(`/config.json`).
+(`/config.json`). Since 2026-11 the code is split into local libraries; the
+ESP8266 build leaves out the lamp, OTA and display (see the README's code layout).
 
 ```
-main.cpp (setup/loop, global singletons)
-├── configman        — config load/save/serialize (config.cpp, LittleFS JSON)
-├── webpage          — ESPAsyncWebServer: control page (/), /api/status, /api/config,
-│                      /api/led, /api/alarm/test, /api/button/N, /restart
-├── sensor           — auto-detection + polling of DHT22, BME/BMP280, SHT30, SGP30,
-│                      MH-Z19, SCD30, SCD40, DS18B20, wind/rain click counters
-├── timeseries       — CTimeseries base with two backends:
-│   ├── ts_http      — buffered POST to go-iotedge (/timeseries/save, /init-device)
-│   └── ts_mqtt      — immediate publish per value
-├── led              — LedStrip modes (on/off/campfire/colorful/sunrise/pulse),
-│                      CLEDService (API glue), CSunriseAlarm, button ISRs
-├── mqtt_events      — Home-Assistant-style light control (json/set, state topics)
-└── logging / timehelper — remote log messages, NTP time
+src/main.cpp (setup/loop, global singletons) + src/webpage.cpp (page, HTTP API v2)
+├── lib/core     — configman (config load/save/serialize, LittleFS JSON), codec,
+│                  timehelper (NTP), readings (sensor cache), serial console, version
+├── lib/sensors  — auto-detection + polling of DHT22, BME/BMP280, SHT30, SGP30,
+│                  MH-Z19, SCD30, SCD40, DS18B20, analog, wind/rain click counters
+├── lib/link     — WiFi station, setup access point, mDNS
+├── lib/uplink   — ingest_codec (all bodies to go-iotedge), http_post, CTimeseries
+│                  with ts_http (buffered POST) and ts_mqtt (publish per value, HA
+│                  discovery), mqtt_session (will, availability), remote logger
+├── lib/leds     — LedStrip modes (on/off/campfire/colorful/sunrise/pulse), sensor colour
+├── lib/lamp     — CLEDService (API glue), CSunriseAlarm, buttons, mqtt_events
+│                  (Home-Assistant-style light control)              [ESP32 only]
+├── lib/ota      — ArduinoOTA                                         [ESP32 only]
+└── lib/display  — MOD-LCD2.8RTP clock/sensor/info/sunrise screens   [ESP32 only]
 ```
 
 Communication between the async web server task and the main loop goes through

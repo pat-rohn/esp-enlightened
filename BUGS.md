@@ -9,6 +9,10 @@ reopened as B4 and M3. New findings are numbered continuing the old scheme
 (C7+, B7+, M1+). Behavioral quirks that are not bugs are collected under
 [Caveats](#caveats-behavioral-quirks-not-bugs).
 
+File references predate the library split (2026-11-06): `src/<area>/x.cpp` is
+now `lib/<library>/src/x.cpp` (see the code layout in the README), and
+`src/config.cpp` is `lib/core/src/configman.cpp`. Line numbers are historical.
+
 ---
 
 ## ✅ Fixed (archive)

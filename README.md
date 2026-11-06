@@ -25,6 +25,27 @@ build — PlatformIO downloads all `lib_deps` automatically.
 page and the app hide what a device lacks; a device that reports no
 `Features` (older firmware) is treated as having everything.
 
+## Code layout
+The firmware is split into local PlatformIO libraries under `lib/`; `src/` is
+the WiFi firmware that wires them together (`main.cpp`, the device page and
+HTTP API in `webpage.cpp`). A library depends only on `core` and on libraries
+listed before it; none includes anything from `src/`.
+
+| Library | Contents | Boards |
+| --- | --- | --- |
+| `lib/core` | configuration (`configman.h`) and its codec and store, time, the sensor reading cache, serial console, firmware version | all |
+| `lib/sensors` | sensor detection and drivers | all |
+| `lib/link` | WiFi station, setup access point, mDNS | all |
+| `lib/uplink` | ingest body codec, HTTP/MQTT timeseries, health, remote log, MQTT session, Home Assistant sensor discovery | all |
+| `lib/leds` | strip driver and modes, sensor colour | all |
+| `lib/lamp` | light service, presets, buttons, sunrise alarm, HA light control | ESP32 |
+| `lib/ota` | ArduinoOTA | ESP32 |
+| `lib/display` | MOD-LCD2.8RTP screens, touch, backlight | ESP32 |
+
+`src/build_features.h` decides which of the ESP32-only parts a build contains.
+Host tests (`pio test -c platformio-tests.ini -e native`) compile the
+hardware-free parts of `core`, `uplink` and `display` directly.
+
 ## Configure Device
 - Access point will be created and device will have IP 192.168.4.1
 - Connect to http://192.168.4.1 and set the device up on the **Settings** tab
@@ -122,13 +143,12 @@ The default OTA ports are 3232 on ESP32 and 8266 on ESP8266; `espota` picks the 
 platform. A wrong token fails with `Authentication Failed`.
 
 ### Caveats
-- **ESP8266 (1 MB modules such as `d1_mini_lite`) cannot use OTA.** ArduinoOTA stages the new
+- **ESP8266 (1 MB modules such as `d1_mini_lite`) has no OTA.** ArduinoOTA stages the new
   image in free flash before `eboot` copies it over, so the image must fit *next to* the running
-  one. The current firmware is ~511 KB of a 958 KB sketch region, leaving ~447 KB free — less
-  than it needs, so `Update.begin()` fails with `Not Enough Space`. Flash these boards over USB,
-  or move to a 2 MB+ module.
+  one, and with a ~500 KB image in a 958 KB sketch region it does not. ESP8266 builds therefore
+  leave OTA out; flash these boards over USB, or move to a 2 MB+ module.
 - **ESP32 flash headroom is tight.** With the default two-slot partition table the app partition
-  is 1.25 MB and the current build already uses ~86 % of it. Switching to a single-slot table
+  is 1.25 MB and the Feather display build already uses ~97 % of it. Switching to a single-slot table
   (`huge_app.csv`) to gain room removes the second slot and disables OTA altogether. The 16 MB
   layout in `src/default_16MB.csv` has plenty of space.
 - **No OTA in access-point mode.** A device that fell back to its own access point (e.g. wrong
