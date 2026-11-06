@@ -92,8 +92,50 @@ About 10k lines in `src/`. Coupling that blocks a split:
 | Env | Flash | RAM |
 | --- | --- | --- |
 | `d1_mini_lite` | 531,553 / 958,448 (55.5%) | 43,732 / 81,920 (53.4%) |
-| `featheresp32` | to do (S1.0) | |
-| `waveshare-esp32-s3-n8r8` | to do (S1.0) | |
+| `featheresp32` | 1,267,949 / 1,310,720 (96.7%) | 54,340 / 327,680 (16.6%) |
+| `waveshare-esp32-s3-n8r8` | 1,219,557 / 3,342,336 (36.5%) | 52,728 |
+
+The Feather is at 96.7% of its app partition. Every seam has to stay
+flash-neutral there, and BLE will not fit without a different partition
+table.
+
+Test device: `DisplayTest` (Feather HUZZAH32 + MOD-LCD2.8RTP Rev B), on USB
+`/dev/ttyUSB0` and at 192.168.1.201, MQTT on. `api_contract.py --mutations
+--commands` and `check_page.py` pass against it at 4af2429.
+
+## Status (2026-11-06, branch `split`)
+
+**S1 done**, with less than planned. Each seam was flashed to DisplayTest and
+checked (WiFi, mDNS, display, MQTT, init/health/log to go-iotedge).
+
+| Commit | Seam |
+| --- | --- |
+| `7a7908c` | Reading cache (`readings.h`) apart from the sensor drivers; display gets its I2C bus from main |
+| `3201a49` | `uplink/ingest_codec`: one encoder per ingest body, host-tested; one HTTP POST helper |
+| `c5d69b4` | `link/wifi_link`: station connect, setup AP, mDNS; display gets link status from the app |
+| `4eec15c` | Display gets `SunriseState` through a callback |
+| `1a18f0a` | `uplink/mqtt_session` and the logger move to `uplink/` |
+
+Flash after S1: Feather 1,267,469 (−480 B), S3 1,219,077, D1 mini 531,097.
+`main.cpp` 861 → 709 lines.
+
+Changed or dropped from the plan, and why:
+
+- **S1.1 settings injection: reduced.** `configman` is part of core, and
+  every library may depend on core, so reading the config there is not a
+  wrong-direction dependency. Only the real cross-library edges were cut
+  (sensor cache, I2C bus, sunrise, WiFi). After S1 no file includes anything
+  outside core and its own planned library.
+- **S1.2 `ILink` interface: not added.** There is one link (WiFi); the
+  display takes a plain `LinkStatus` struct from the app. The BLE work can
+  extract an interface when there is a second implementation.
+- **S1.3 `IUplink`: reduced** to the codec, the HTTP helper and the MQTT
+  session. `CTimeseries` already has virtual `newValue/sendData/initDevice/
+  reportHealth`. No `NullUplink`: offline mode is two null checks.
+- **S1.4 config sections: dropped.** Pure renaming across ~100 call sites
+  with no library needing it.
+- **S1.5 `Device` struct: not done.** `main.cpp` is the WiFi app's
+  composition root and moves as a whole in S2.
 
 ## Rules for all phases
 
