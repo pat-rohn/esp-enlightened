@@ -11,13 +11,11 @@
 #include "version.h"
 
 bool ledState = false;
-bool mdnsStarted = false;
 
 
 #ifdef ESP8266
 #include <ESP8266WiFi.h>
 #include <ESP8266HTTPClient.h>
-#include <ESP8266mDNS.h>
 
 uint8_t kLEDON = 0x0;
 uint8_t kLEDOFF = 0x1;
@@ -27,8 +25,6 @@ uint8_t kLEDOFF = 0x1;
 #ifdef ESP32
 #include "WiFi.h"
 #include <HTTPClient.h>
-#include <esp_wifi.h>
-#include <ESPmDNS.h>
 
 uint8_t kLEDON = 0x1;
 uint8_t kLEDOFF = 0x0;
@@ -37,6 +33,7 @@ uint8_t kLEDOFF = 0x0;
 
 #include "timeseries/ts_http.h"
 #include "timeseries/ts_mqtt.h"
+#include "link/wifi_link.h"
 
 #include "config.h"
 
@@ -90,22 +87,7 @@ std::unique_ptr<MqttClient> mqttClient;
 
 bool hasSensors = false;
 
-IPAddress local_IP(192, 168, 4, 1);
-// The ESP32 core refuses an AP netmask wider than /24 and softAPConfig()
-// fails, which restarts the device in a loop.
-IPAddress subnet(255, 255, 255, 0);
-IPAddress primaryDNS(8, 8, 8, 8);
-IPAddress secondaryDNS(8, 8, 4, 4);
-IPAddress gateway(192, 168, 4, 1);
-
-bool isAccessPoint = false;
-
-// [M2] Pick the address that actually applies to the current mode: station
-// IP is meaningless in AP mode (reports 0.0.0.0) and vice versa.
-IPAddress currentIP()
-{
-  return isAccessPoint ? WiFi.softAPIP() : WiFi.localIP();
-}
+wifi_link::CWifiLink wifiLink;
 
 std::map<String, float> sensorOffsets;
 
@@ -127,7 +109,7 @@ void reportDeviceHealth()
   health.FirmwareVersion = getFirmwareVersion();
   health.UptimeSeconds = millis() / 1000;
   health.FreeHeapBytes = ESP.getFreeHeap();
-  health.WiFiRSSI = WiFi.RSSI();
+  health.WiFiRSSI = wifiLink.status().rssi;
   health.TimeSynced = timeHelper->isTimeSet();
   health.SensorAgeSeconds = sensor::getCachedValuesAgeSeconds();
   if (!timeSeries->reportHealth(health))
@@ -136,117 +118,24 @@ void reportDeviceHealth()
   }
 }
 
-// Announce the device on the local network [F2].
-//
-// Without this, finding a device is the user's problem: the app can only ask
-// for an IP address, which means reading it off a router admin page. With it
-// the device answers to <SensorID>.local and advertises an _enlightened._tcp
-// service that a client can browse for.
-void startMdns()
+// Station connect with the LED blinking while it waits. A device with a
+// button keeps its LED as the button light.
+bool connectWifi()
 {
-  const String &name = configman::getConfig().SensorID;
-  if (name.isEmpty())
-  {
-    return;
-  }
-  if (!MDNS.begin(name.c_str()))
-  {
-    Serial.println("mDNS failed to start");
-    return;
-  }
-  mdnsStarted = true;
-  // The generic HTTP service keeps the device visible to ordinary network
-  // browsers; the specific one lets a client find only Enlightened devices.
-  MDNS.addService("http", "tcp", 80);
-  MDNS.addService("enlightened", "tcp", 80);
-  MDNS.addServiceTxt("enlightened", "tcp", "version", getFirmwareVersion());
-  Serial.printf("mDNS: %s.local advertising _enlightened._tcp\n", name.c_str());
-}
-
-bool tryConnect(std::string ssid, std::string password)
-{
-  if (ssid.empty() || ssid.c_str() == nullptr || ssid == "null")
-  {
-    Serial.println("No WiFi configured ");
-    logger->m_IsOnline = false;
-    return false;
-  }
-  Serial.printf("Try connecting to: %s\n", ssid.c_str());
-
-#ifdef ESP8266
-  WiFi.hostname(configman::getConfig().SensorID);
-#endif /* ESP8266 */
-#ifdef ESP32
-
-  WiFi.setHostname(configman::getConfig().SensorID.c_str());
-#endif /* ESP32 */
-
-  WiFi.begin(ssid.c_str(), password.c_str());
-
-  unsigned long startTime = millis();
-  unsigned long nextWifiLoopTime = millis();
-  while (WiFi.status() != WL_CONNECTED)
-  {
-    if (millis() - nextWifiLoopTime >= 1000)
-    {
-      Serial.printf("Waiting for connection: %s\n", ssid.c_str());
-      nextWifiLoopTime = millis();
-      digitalWrite(LED_BUILTIN, ledState ? kLEDON : kLEDOFF);
-      ledState = !ledState;
-
-      delay(500);
-    }
-
-    if (millis() - startTime >= 30000)
-    {
-      ESP.restart();
-    }
-
-    delay(100);
-  }
-  Serial.print("\nConnected to WiFi network with IP Address: ");
-  Serial.println(WiFi.localIP());
-  startMdns();
-  if (configman::getConfig().Button1 < 0)
+  const auto &config = configman::getConfig();
+  const bool connected = wifiLink.connect(
+      config.WiFiName, config.WiFiPassword, config.SensorID, config.DeepSleepTime > 0,
+      []()
+      {
+        digitalWrite(LED_BUILTIN, ledState ? kLEDON : kLEDOFF);
+        ledState = !ledState;
+      });
+  logger->m_IsOnline = connected;
+  if (connected && config.Button1 < 0)
   {
     digitalWrite(LED_BUILTIN, kLEDOFF);
   }
-  WiFi.setAutoReconnect(true);
-  WiFi.persistent(true);
-#ifdef ESP32
-  if (configman::getConfig().DeepSleepTime > 0)
-  {
-    esp_wifi_set_ps(WIFI_PS_MIN_MODEM);
-  }
-#endif
-  logger->m_IsOnline = true;
-  return true;
-}
-
-void createAccesPoint()
-{
-  WiFi.disconnect();
-  if (!WiFi.mode(WIFI_AP))
-  {
-    Serial.print("mode failed.");
-  }
-  // [M2] AP-mode addressing must use the AP-specific API, not the
-  // station-mode WiFi.config(): softAPConfig() sets the address the AP
-  // actually serves, and WiFi.localIP() would report 0.0.0.0 here.
-  if (!WiFi.softAPConfig(local_IP, gateway, subnet))
-  {
-    Serial.println("AP failed to configure");
-    ESP.restart();
-  }
-  if (!WiFi.softAP(configman::getConfig().WiFiName.c_str(), configman::getConfig().WiFiPassword.c_str()))
-  {
-    Serial.print("softAP failed.");
-    ESP.restart();
-  }
-  // Only mark the AP as up once softAP() actually succeeded.
-  isAccessPoint = true;
-  Serial.print("Has access point:");
-  Serial.println(WiFi.softAPIP());
+  return connected;
 }
 
 void startLedControl()
@@ -378,8 +267,17 @@ void configureDevice()
     else
     {
       displayService->setLinkStatusSource([]() {
-        return display::LinkStatus{isAccessPoint, configman::getConfig().UseMQTT,
-                                   mqttClient != nullptr && mqttClient->connected()};
+        const wifi_link::Status wifi = wifiLink.status();
+        display::LinkStatus link;
+        link.accessPoint = wifi.accessPoint;
+        link.connected = wifi.connected;
+        link.network = wifi.network;
+        link.rssi = wifi.rssi;
+        link.ip = wifi.ip;
+        link.mac = wifi.mac;
+        link.mqttEnabled = configman::getConfig().UseMQTT;
+        link.mqttConnected = mqttClient != nullptr && mqttClient->connected();
+        return link;
       });
     }
   }
@@ -517,11 +415,11 @@ void setup()
 
   if (!configman::getConfig().IsOfflineMode)
   {
-    while (!tryConnect(configman::getConfig().WiFiName.c_str(), configman::getConfig().WiFiPassword.c_str()))
+    while (!connectWifi())
     {
       if (!configman::getConfig().IsConfigured)
       {
-        createAccesPoint();
+        wifiLink.openAccessPoint(configman::getConfig().WiFiName, configman::getConfig().WiFiPassword);
         Serial.println("Created access point");
         break;
       }
@@ -530,11 +428,11 @@ void setup()
   }
   else
   {
-    createAccesPoint();
+    wifiLink.openAccessPoint(configman::getConfig().WiFiName, configman::getConfig().WiFiPassword);
   }
 
   configureDevice();
-  if (!isAccessPoint && !configman::getConfig().IsOfflineMode)
+  if (!wifiLink.isAccessPoint() && !configman::getConfig().IsOfflineMode)
   {
     ota_update::begin(configman::getConfig());
   }
@@ -562,7 +460,7 @@ void setup()
   desc += "ESP32;";
 #endif
   desc += "fw:" + getFirmwareVersion();
-  desc += ";ip:" + currentIP().toString();
+  desc += ";ip:" + wifiLink.ip().toString();
 
   if (hasSensors)
   {
@@ -592,8 +490,8 @@ void setup()
   {
     // Until NTP sets the clock the face shows where to reach the device.
     displayService->setStatusText(
-        isAccessPoint ? "Wi-Fi " + configman::getConfig().WiFiName + "  " + currentIP().toString()
-                      : currentIP().toString());
+        wifiLink.isAccessPoint() ? "Wi-Fi " + configman::getConfig().WiFiName + "  " + wifiLink.ip().toString()
+                      : wifiLink.ip().toString());
   }
 #endif
 
@@ -612,11 +510,11 @@ void setup()
                                 ledStrip->m_Factor);
   }
   Serial.println("Succesfully set up");
-  Serial.println(currentIP());
+  Serial.println(wifiLink.ip());
   String initMsg = "IoT Device setup: ";
   initMsg += getChipInfo();
   initMsg += " - FW: " + getFirmwareVersion();
-  initMsg += " - IP: " + currentIP().toString();
+  initMsg += " - IP: " + wifiLink.ip().toString();
   if (hasSensors)
   {
     initMsg += " - Descr: " + desc;
@@ -753,7 +651,7 @@ void loop()
   {
     nextInterval = 15000;
     Serial.println("Device not configured yet...");
-    if (isAccessPoint)
+    if (wifiLink.isAccessPoint())
     {
       Serial.print("Connect to access point and configure device:\nWiFiName: ");
       Serial.print(configman::getConfig().WiFiName);
@@ -768,25 +666,19 @@ void loop()
       Serial.println(WiFi.gatewayIP().toString());
     }
     Serial.print("\nIP Address: ");
-    Serial.println(currentIP());
+    Serial.println(wifiLink.ip());
     // [D5] Do not dump the full config (WiFi password included) to Serial on
     // every tick; the AP-credentials hint above is enough to get connected.
     Serial.println("--------------------------------");
     return;
   }
-#ifdef ESP8266
-  // The ESP8266 responder is cooperative and answers nothing unless pumped.
-  if (mdnsStarted)
-  {
-    MDNS.update();
-  }
-#endif /* ESP8266 */
+  wifiLink.loop();
 
-  if (!isAccessPoint && !configman::getConfig().IsOfflineMode)
+  if (!wifiLink.isAccessPoint() && !configman::getConfig().IsOfflineMode)
   {
-    if (WiFi.status() != WL_CONNECTED)
+    if (wifiLink.lost())
     {
-      if (!tryConnect(configman::getConfig().WiFiName.c_str(), configman::getConfig().WiFiPassword.c_str()))
+      if (!connectWifi())
       {
         Serial.println("No WiFi Connection");
         return;
@@ -833,8 +725,7 @@ void loop()
           publishAvailability("offline");
           mqttClient->stop();
         }
-        WiFi.disconnect(true, false);
-        WiFi.mode(WIFI_OFF);
+        wifiLink.shutdown();
         Serial.flush();
         esp_deep_sleep_start();
       }

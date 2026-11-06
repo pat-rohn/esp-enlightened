@@ -19,13 +19,19 @@ namespace display
     class CBacklight;
     class CTouchAr1021;
 
-    // What the display cannot read itself: the main loop owns the access
-    // point and the MQTT client.
+    // What the display cannot read itself: the app owns the network link
+    // and the MQTT client.
     struct LinkStatus
     {
-        bool accessPoint;
-        bool mqttEnabled;
-        bool mqttConnected;
+        bool accessPoint = false;
+        bool connected = false;
+        // SSID, or the access point's name in access-point mode.
+        String network;
+        int rssi = 0;
+        String ip;
+        String mac;
+        bool mqttEnabled = false;
+        bool mqttConnected = false;
     };
 
     // Clock, sensor, info and sunrise screens on the MOD-LCD2.8RTP.
