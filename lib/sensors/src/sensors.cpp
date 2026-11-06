@@ -9,8 +9,8 @@
 // #include "Adafruit_SGP30.h"
 // #include <WEMOS_SHT3X.h>
 #include "configman.h"
-#include "sensors/watersensor.h"
-#include "sensors/windsensor.h"
+#include "watersensor.h"
+#include "windsensor.h"
 #include <SoftwareSerial.h>
 #include "one_wire.h"
 
@@ -45,7 +45,11 @@ namespace sensor
     String m_Description = "";
     std::vector<String> m_SensorNames;
 
-    TwoWire MyWire = Wire;
+    // A reference, not a copy: a copy is made during static initialisation,
+    // possibly before the core's Wire object is constructed, and then has a
+    // zero buffer size (allocateWireBuffer fails, the touch controller is
+    // never found). Sharing Wire is also what i2cBus() promises.
+    TwoWire &MyWire = Wire;
 
     SCD30 airSensor;
 #if USE_ALL_SENSORS

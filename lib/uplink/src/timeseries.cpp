@@ -1,7 +1,7 @@
 
 
 #include "timeseries.h"
-#include "uplink/http_post.h"
+#include "http_post.h"
 
 namespace timeseries
 {

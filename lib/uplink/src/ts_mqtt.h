@@ -13,7 +13,7 @@
 #include <HTTPClient.h>
 #endif /* ESP32 */
 
-#include "timeseries/timeseries.h"
+#include "timeseries.h"
 #include "timehelper.h"
 #include "ArduinoMqttClient.h"
 #include <map>

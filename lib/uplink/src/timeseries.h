@@ -6,7 +6,7 @@
 #include <vector>
 #include <Arduino.h>
 #include "timehelper.h"
-#include "uplink/ingest_codec.h"
+#include "ingest_codec.h"
 
 namespace timeseries
 {

@@ -3,7 +3,7 @@
 
 #include <Arduino.h>
 #include "ArduinoMqttClient.h"
-#include "uplink/logging.h"
+#include "logging.h"
 
 #ifdef ESP8266
 #include <ESP8266WiFi.h>

@@ -6,7 +6,7 @@
 #include <utility>
 #include "ArduinoMqttClient.h"
 #include "handle_buttons.h"
-#include "uplink/logging.h"
+#include "logging.h"
 #include "chip_info.h"
 #include "version.h"
 
@@ -31,14 +31,14 @@ uint8_t kLEDOFF = 0x0;
 
 #endif /* ESP32 */
 
-#include "timeseries/ts_http.h"
-#include "timeseries/ts_mqtt.h"
-#include "link/wifi_link.h"
-#include "uplink/mqtt_session.h"
+#include "ts_http.h"
+#include "ts_mqtt.h"
+#include "wifi_link.h"
+#include "mqtt_session.h"
 
 #include "configman.h"
 
-#include "sensors/sensors.h"
+#include "sensors.h"
 #include "leds_service.h"
 #include "sensor_color_policy.h"
 #include "button_inputs.h"
@@ -48,7 +48,7 @@ uint8_t kLEDOFF = 0x0;
 #include "ota_update.h"
 #include "serial_console.h"
 #if ENABLE_DISPLAY
-#include "display/display_service.h"
+#include "display_service.h"
 #endif
 
 namespace
