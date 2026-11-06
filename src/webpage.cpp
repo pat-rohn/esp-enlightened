@@ -16,9 +16,12 @@
 namespace webpage
 {
 
-  CLEDService *m_LedService;
+  LedStrip *m_LedStrip;
   CTimeHelper *m_TimeHelper;
+#if HAS_LAMP
+  CLEDService *m_LedService;
   sunrise::CSunriseAlarm *m_SunriseAlarm;
+#endif
   std::atomic<bool> *m_RestartTriggered;
   std::atomic<bool> *m_ButtonPressed1;
   std::atomic<bool> *m_ButtonPressed2;
@@ -68,6 +71,15 @@ namespace webpage
       serializeJson(doc, body);
       sendJson(request, code, body);
     }
+
+#if !HAS_LAMP
+    // The lamp is not part of this build (ESP8266). The routes stay, so a
+    // client gets a reason instead of a 404.
+    void sendLampUnavailable(AsyncWebServerRequest *request)
+    {
+      sendJsonMessage(request, 503, "Light control is not available on this device");
+    }
+#endif
 
     // One rule for the whole API: when ApiToken is set, every /api/* request
     // and /restart must carry it. Reads included.
@@ -164,6 +176,12 @@ namespace webpage
   {
   }
 
+  void CWebPage::setLedStrip(LedStrip *ledStrip)
+  {
+    m_LedStrip = ledStrip;
+  }
+
+#if HAS_LAMP
   void CWebPage::setLEDService(CLEDService *ledService)
   {
     m_LedService = ledService;
@@ -173,6 +191,7 @@ namespace webpage
   {
     m_SunriseAlarm = sunriseAlarm;
   }
+#endif
 
   void CWebPage::setTimeHelper(CTimeHelper *timeHelper)
   {
@@ -247,6 +266,10 @@ namespace webpage
     // one read is enough to open a screen.
     m_Server.on("/api/led", HTTP_POST, guarded([](AsyncWebServerRequest *request)
                                                {
+#if !HAS_LAMP
+                  sendLampUnavailable(request);
+                  return;
+#else
                   String input = getInput(request);
                   if (input.isEmpty())
                   {
@@ -259,7 +282,9 @@ namespace webpage
                     sendJson(request, 400, answer);
                     return;
                   }
-                  sendJson(request, 200, answer); }),
+                  sendJson(request, 200, answer);
+#endif
+                }),
                 nullptr, collectBody);
   }
 
@@ -269,17 +294,31 @@ namespace webpage
     // link preview or a crawler can trigger.
     m_Server.on("/api/button/1", HTTP_POST, guarded([](AsyncWebServerRequest *request)
                                                     {
+#if HAS_LAMP
                   sendJsonMessage(request, 200, "Button 1 pressed");
-                  m_ButtonPressed1->store(true); }));
+                  m_ButtonPressed1->store(true);
+#else
+                  sendLampUnavailable(request);
+#endif
+                }));
 
     m_Server.on("/api/button/2", HTTP_POST, guarded([](AsyncWebServerRequest *request)
                                                     {
+#if HAS_LAMP
                   sendJsonMessage(request, 200, "Button 2 pressed");
-                  m_ButtonPressed2->store(true); }));
+                  m_ButtonPressed2->store(true);
+#else
+                  sendLampUnavailable(request);
+#endif
+                }));
 
     // Run the sunrise now, without touching the stored schedule [F11].
     m_Server.on("/api/alarm/test", HTTP_POST, guarded([](AsyncWebServerRequest *request)
                                                       {
+#if !HAS_LAMP
+                  sendJsonMessage(request, 503, "Alarm is not available on this device");
+                  return;
+#else
                   if (m_SunriseAlarm == nullptr)
                   {
                     sendJsonMessage(request, 503, "Alarm is not available on this device");
@@ -312,7 +351,9 @@ namespace webpage
                   doc["DurationSeconds"] = seconds;
                   String body;
                   serializeJson(doc, body);
-                  sendJson(request, 200, body); }));
+                  sendJson(request, 200, body);
+#endif
+                }));
 
     // POST and JSON, so a client gets an answer it can parse rather than an
     // HTML meta-refresh page written for a browser that no longer loads it.
@@ -341,6 +382,23 @@ namespace webpage
 
                   const auto &config = configman::getConfig();
                   doc["SensorID"] = config.SensorID;
+
+                  // What this firmware build can do, independent of what is
+                  // configured. Clients hide controls for missing features; a
+                  // device without the field (older firmware) has them all.
+                  JsonArray features = doc["Features"].to<JsonArray>();
+                  features.add("sensors");
+                  features.add("leds");
+#if HAS_LAMP
+                  features.add("lamp");
+                  features.add("alarm");
+#endif
+#if HAS_OTA
+                  features.add("ota");
+#endif
+#if ENABLE_DISPLAY
+                  features.add("display");
+#endif
 
                   JsonObject wifi = doc["WiFi"].to<JsonObject>();
                   wifi["Connected"] = WiFi.status() == WL_CONNECTED;
@@ -372,9 +430,9 @@ namespace webpage
                   // rather than inferring it; see LedStrip::LEDOwner.
                   JsonObject light = doc["Light"].to<JsonObject>();
                   light["HasStrip"] = config.NumberOfLEDs > 0;
-                  if (m_LedService != nullptr && m_LedService->m_LedStrip != nullptr)
+                  if (m_LedStrip != nullptr)
                   {
-                    LedStrip *strip = m_LedService->m_LedStrip;
+                    LedStrip *strip = m_LedStrip;
                     const std::array<uint8_t, 3> color = strip->getColor();
                     light["Red"] = color[0];
                     light["Green"] = color[1];
@@ -386,8 +444,12 @@ namespace webpage
 
                   JsonObject alarm = doc["Alarm"].to<JsonObject>();
                   alarm["IsActivated"] = config.AlarmSettings.IsActivated;
+#if HAS_LAMP
                   alarm["IsRunning"] =
                       m_SunriseAlarm != nullptr && m_SunriseAlarm->isRunning();
+#else
+                  alarm["IsRunning"] = false;
+#endif
 
                   // The cache the loop fills, never a live read: sensor I/O on
                   // the HTTP task would race the loop for the same buses.

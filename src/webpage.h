@@ -5,8 +5,12 @@
 
 #include <Arduino.h>
 #include "timehelper.h"
+#include "build_features.h"
+#include "ledstrip.h"
+#if HAS_LAMP
 #include "leds_service.h"
 #include "sunrise_alarm.h"
+#endif
 #include <ESPAsyncWebServer.h>
 #include <atomic>
 #include <memory>
@@ -58,9 +62,12 @@ namespace webpage
         void registerOptionsRoutes();
 
     public:
-        static void setLEDService(CLEDService *ledService);
+        static void setLedStrip(LedStrip *ledStrip);
         static void setTimeHelper(CTimeHelper *timeHelper);
+#if HAS_LAMP
+        static void setLEDService(CLEDService *ledService);
         static void setSunriseAlarm(sunrise::CSunriseAlarm *sunriseAlarm);
+#endif
         static void setTriggerFlag(std::atomic<bool> *restartTriggered);
         static void setButtonsPressed(std::atomic<bool> *buttonPressed1, std::atomic<bool> *buttonPressed2);
     };
