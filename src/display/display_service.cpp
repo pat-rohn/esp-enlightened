@@ -3,6 +3,7 @@
 #if ENABLE_DISPLAY
 
 #include <time.h>
+#include <vector>
 
 #include "backlight.h"
 #include "config.h"
@@ -92,10 +93,10 @@ namespace display
         }
     }
 
-    CDisplayService::CDisplayService(CTimeHelper *timeHelper, sunrise::CSunriseAlarm *sunriseAlarm,
+    CDisplayService::CDisplayService(CTimeHelper *timeHelper, std::function<SunriseState()> sunrise,
                                      std::function<void()> onButton)
         : m_TimeHelper(timeHelper),
-          m_SunriseAlarm(sunriseAlarm),
+          m_Sunrise(sunrise),
           m_OnButton(onButton),
           m_HasTouch(false),
           m_Screen(Screen::Clock),
@@ -190,6 +191,11 @@ namespace display
         draw(false);
     }
 
+    SunriseState CDisplayService::sunrise() const
+    {
+        return m_Sunrise ? m_Sunrise() : SunriseState{};
+    }
+
     bool CDisplayService::isNight() const
     {
         if (m_TimeHelper == nullptr || !m_TimeHelper->isTimeSet())
@@ -211,7 +217,7 @@ namespace display
         {
             return;
         }
-        const bool sunriseRunning = m_SunriseAlarm != nullptr && m_SunriseAlarm->isRunning();
+        const bool sunriseRunning = sunrise().running;
         // Waking up is clumsy: any touch during the sunrise stops it.
         if (sunriseRunning || gesture == CTouchAr1021::Gesture::LongPress)
         {
@@ -265,9 +271,7 @@ namespace display
         }
         input.nightFrom = display_policy::minutesOfDay(settings.NightFrom.Hours, settings.NightFrom.Minutes);
         input.nightTo = display_policy::minutesOfDay(settings.NightTo.Hours, settings.NightTo.Minutes);
-        input.sunriseProgress = settings.FollowSunrise && m_SunriseAlarm != nullptr
-                                    ? m_SunriseAlarm->progress()
-                                    : -1.0;
+        input.sunriseProgress = settings.FollowSunrise ? sunrise().progress : -1.0;
         input.woken = !reached(millis(), m_WokenUntil);
         m_Brightness = display_policy::brightness(input);
         m_Backlight->set(m_Brightness);
@@ -276,7 +280,7 @@ namespace display
     CDisplayService::Screen CDisplayService::wantedScreen()
     {
         const configuration::DisplaySettings &settings = configman::getConfig().Display;
-        if (settings.FollowSunrise && m_SunriseAlarm != nullptr && m_SunriseAlarm->isRunning())
+        if (settings.FollowSunrise && sunrise().running)
         {
             return Screen::Sunrise;
         }
@@ -652,7 +656,7 @@ namespace display
         {
             return;
         }
-        const double progress = m_SunriseAlarm->progress();
+        const double progress = sunrise().progress;
         const uint16_t background = display_policy::toRgb565(display_policy::sunriseColor(progress));
         if (!force && background == m_DrawnSunriseColor)
         {
