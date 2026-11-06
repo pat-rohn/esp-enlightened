@@ -6,6 +6,7 @@
 #include <Wire.h>
 #include <map>
 #include "dhtsensor.h"
+#include "readings.h"
 
 namespace sensor
 {
@@ -28,17 +29,6 @@ namespace sensor
         analogSensor = 13,
     };
 
-    struct SensorData
-    {
-        String name;
-        double value;
-        bool isValid;
-        String unit;
-        SensorData() : name("Unknown"), value(-9999), isValid(false), unit("1")
-        {
-        }
-
-    };
 
     // The I2C bus the sensors scan. The display's touch controller must use
     // this same object: on the ESP32 core a second TwoWire on the same port
@@ -52,14 +42,6 @@ namespace sensor
 #endif
     std::map<String, SensorData> getValues();
 
-    // getValues() does real I2C/OneWire/serial I/O and is only ever safe to
-    // call from the main loop. The HTTP task must not touch the buses, so the
-    // loop caches what it last measured and /api/status serves that instead.
-    // Readings are at most MeasureInterval old, which is what they are anyway.
-    void cacheValues(const std::map<String, SensorData> &values);
-    const std::map<String, SensorData> &getCachedValues();
-    // Seconds since the cache was filled, or -1 when nothing has been measured.
-    long getCachedValuesAgeSeconds();
     std::array<SensorData, 3> getDHT22();
     std::array<SensorData, 3> getSCD30();
 #if USE_ALL_SENSORS

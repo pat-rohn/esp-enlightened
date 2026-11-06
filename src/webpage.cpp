@@ -9,7 +9,7 @@
 #include "version.h"
 #include "web_assets.generated.h"
 #include "domain/request_body.h"
-#include "sensors/sensors.h"
+#include "readings.h"
 #include <atomic>
 #include <memory>
 

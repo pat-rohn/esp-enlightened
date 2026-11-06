@@ -3,7 +3,7 @@
 
 #include <map>
 #include "ledstrip.h"
-#include "sensors/sensors.h"
+#include "readings.h"
 
 namespace led
 {
