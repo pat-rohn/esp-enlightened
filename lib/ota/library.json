@@ -1,0 +1,7 @@
+{
+  "name": "enlightened-ota",
+  "version": "0.1.0",
+  "description": "ArduinoOTA, password-protected with the ApiToken when one is set.",
+  "frameworks": "arduino",
+  "platforms": ["espressif32", "espressif8266"]
+}

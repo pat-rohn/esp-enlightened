@@ -1,7 +1,7 @@
 #include "handle_buttons.h"
 
 #include "events.h"
-#include "led/button_inputs.h"
+#include "button_inputs.h"
 #include "mqtt_events.h"
 #include "configman.h"
 #include "domain/deadline.h"

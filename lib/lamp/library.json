@@ -1,0 +1,7 @@
+{
+  "name": "enlightened-lamp",
+  "version": "0.1.0",
+  "description": "The strip as a lamp: light presets, physical buttons, sunrise alarm, Home Assistant light control over MQTT and the LED HTTP service.",
+  "frameworks": "arduino",
+  "platforms": ["espressif32", "espressif8266"]
+}

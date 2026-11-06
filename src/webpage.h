@@ -5,8 +5,8 @@
 
 #include <Arduino.h>
 #include "timehelper.h"
-#include "led/leds_service.h"
-#include "led/sunrise_alarm.h"
+#include "leds_service.h"
+#include "sunrise_alarm.h"
 #include <ESPAsyncWebServer.h>
 #include <atomic>
 #include <memory>

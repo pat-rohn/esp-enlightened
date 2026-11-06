@@ -2,8 +2,8 @@
 #define HANDLE_BUTTONS_H
 
 #include <Arduino.h>
-#include "led/leds_service.h"
-#include "led/sunrise_alarm.h"
+#include "leds_service.h"
+#include "sunrise_alarm.h"
 
 enum class light_level
 {
