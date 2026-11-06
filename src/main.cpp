@@ -6,7 +6,7 @@
 #include <utility>
 #include "ArduinoMqttClient.h"
 #include "handle_buttons.h"
-#include "logging.h"
+#include "uplink/logging.h"
 #include "chip_info.h"
 #include "version.h"
 
@@ -34,6 +34,7 @@ uint8_t kLEDOFF = 0x0;
 #include "timeseries/ts_http.h"
 #include "timeseries/ts_mqtt.h"
 #include "link/wifi_link.h"
+#include "uplink/mqtt_session.h"
 
 #include "config.h"
 
@@ -82,8 +83,7 @@ struct RuntimeCommands
 
 RuntimeCommands runtimeCommands;
 
-WiFiClient wifiClient;
-std::unique_ptr<MqttClient> mqttClient;
+std::unique_ptr<uplink::CMqttSession> mqtt;
 
 bool hasSensors = false;
 
@@ -152,66 +152,6 @@ void startLedControl()
   }
 }
 
-void publishAvailability(const char *state)
-{
-  if (mqttClient == nullptr || !mqttClient->connected())
-  {
-    return;
-  }
-  mqttClient->beginMessage("iotedge/" + configman::getConfig().SensorID + "/availability", true);
-  mqttClient->print(state);
-  mqttClient->endMessage();
-}
-
-void connectToMqtt()
-{
-  if (mqttClient == nullptr)
-  {
-    Serial.println("no mqtt client!.");
-    return;
-  }
-  if (configman::getConfig().UseMQTT && !mqttClient->connected())
-  {
-    if (!WiFi.isConnected())
-    {
-      Serial.println("MQTT: No WiFi");
-      return;
-    }
-    if (!mqttClient->connected())
-    {
-      String broker = timeseries::brokerHost(configman::getConfig().ServerAddress);
-
-      Serial.printf("MQTT: Try connecting to %s:%d\n", broker.c_str(), configman::getConfig().MQTTPort);
-      // Last Will keeps Home Assistant's availability correct after power loss.
-      const String availabilityTopic = "iotedge/" + configman::getConfig().SensorID + "/availability";
-      mqttClient->beginWill(availabilityTopic, 7, true, 1);
-      mqttClient->print("offline");
-      mqttClient->endWill();
-      // go-iotedge checks the ingest token as MQTT password (any username).
-      if (configman::getConfig().IngestToken.length() > 0)
-      {
-        mqttClient->setUsernamePassword(configman::getConfig().SensorID, configman::getConfig().IngestToken);
-      }
-      if (!mqttClient->connect(broker.c_str(), configman::getConfig().MQTTPort))
-      {
-        Serial.print("MQTT connection failed! Error code = ");
-        Serial.println(mqttClient->connectError());
-        static unsigned long lastMqttFailLog = 0;
-        if (logger != nullptr && (lastMqttFailLog == 0 || millis() - lastMqttFailLog > 300000UL))
-        {
-          lastMqttFailLog = millis();
-          logger->logMessage("MQTT connection to " + broker + " failed, error " + String(mqttClient->connectError()), logging::Level::Warning);
-        }
-      }
-      else
-      {
-        Serial.printf("MQTT: Connected to %s:%d\n", broker.c_str(), configman::getConfig().MQTTPort);
-        publishAvailability("online");
-      }
-    }
-  }
-}
-
 void configureDevice()
 {
   Serial.println("configureDevice");
@@ -226,16 +166,25 @@ void configureDevice()
   sunriseAlarm.reset();
   ledService.reset();
   ledStrip.reset();
-  mqttClient.reset();
-  mqttClient = make_unique<MqttClient>(wifiClient);
+  mqtt.reset();
+  {
+    const auto &config = configman::getConfig();
+    uplink::CMqttSession::Settings settings;
+    settings.enabled = config.UseMQTT;
+    settings.serverAddress = config.ServerAddress;
+    settings.port = config.MQTTPort;
+    settings.deviceID = config.SensorID;
+    settings.ingestToken = config.IngestToken;
+    mqtt = make_unique<uplink::CMqttSession>(settings, logger.get());
+  }
 
   if (!configman::getConfig().IsOfflineMode)
   {
-    connectToMqtt();
-    mqtt_events::setup(mqttClient.get(), configman::getConfig().MQTTTopic);
+    mqtt->connect();
+    mqtt_events::setup(mqtt->client(), configman::getConfig().MQTTTopic);
     if (configman::getConfig().UseMQTT)
     {
-      timeSeries = make_unique<ts_mqtt::CTimeseriesMQTT>(configman::getConfig().MQTTTopic, configman::getConfig().ServerAddress, timeHelper.get(), mqttClient.get(), configman::getConfig().SensorID);
+      timeSeries = make_unique<ts_mqtt::CTimeseriesMQTT>(configman::getConfig().MQTTTopic, configman::getConfig().ServerAddress, timeHelper.get(), mqtt->client(), configman::getConfig().SensorID);
       timeSeries->setIngestToken(configman::getConfig().IngestToken);
     }
     else
@@ -285,7 +234,7 @@ void configureDevice()
         link.ip = wifi.ip;
         link.mac = wifi.mac;
         link.mqttEnabled = configman::getConfig().UseMQTT;
-        link.mqttConnected = mqttClient != nullptr && mqttClient->connected();
+        link.mqttConnected = mqtt != nullptr && mqtt->connected();
         return link;
       });
     }
@@ -585,7 +534,10 @@ void checkWebpageTriggers()
   if (runtimeCommands.restartTriggered.load())
   {
     Serial.println("----------------------------- RESTART -----------------------------\n\n");
-    publishAvailability("offline");
+    if (mqtt != nullptr)
+    {
+      mqtt->publishAvailability("offline");
+    }
 
 #ifdef ESP32
     vTaskDelay(pdMS_TO_TICKS(50));
@@ -693,9 +645,9 @@ void loop()
         return;
       }
     }
-    if (configman::getConfig().UseMQTT && !mqttClient->connected())
+    if (mqtt->enabled() && !mqtt->connected())
     {
-      connectToMqtt();
+      mqtt->connect();
       mqtt_events::subscribe();
     }
     if (!timeHelper->isTimeSet())
@@ -729,11 +681,7 @@ void loop()
         {
           logger->logMessage(sleepMessage + " (" + String(configman::getConfig().DeepSleepTime) + " seconds)");
         }
-        if (mqttClient != nullptr && mqttClient->connected())
-        {
-          publishAvailability("offline");
-          mqttClient->stop();
-        }
+        mqtt->stop();
         wifiLink.shutdown();
         Serial.flush();
         esp_deep_sleep_start();
