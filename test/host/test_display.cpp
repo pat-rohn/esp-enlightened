@@ -1,8 +1,8 @@
 #include <initializer_list>
 #include <unity.h>
 
-#include "../../../src/display/display_policy.cpp"
-#include "../../../src/display/touch_decode.cpp"
+#include "../../../lib/display/src/display_policy.cpp"
+#include "../../../lib/display/src/touch_decode.cpp"
 
 // --- AR1021 reports -----------------------------------------------------------
 

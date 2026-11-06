@@ -1,7 +1,7 @@
 #include <unity.h>
 #include "Arduino.h"
 
-#include "../../../src/uplink/ingest_codec.cpp"
+#include "../../../lib/uplink/src/ingest_codec.cpp"
 
 // The exact bodies go-iotedge receives. Field names and order are the
 // contract; see the iot-workspace map of HTTP endpoints.

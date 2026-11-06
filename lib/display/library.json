@@ -1,0 +1,7 @@
+{
+  "name": "enlightened-display",
+  "version": "0.1.0",
+  "description": "Olimex MOD-LCD2.8RTP: clock, sensor, info and sunrise screens with touch and backlight.",
+  "frameworks": "arduino",
+  "platforms": "espressif32"
+}

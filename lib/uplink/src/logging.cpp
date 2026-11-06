@@ -1,6 +1,6 @@
 #include "logging.h"
-#include "uplink/http_post.h"
-#include "uplink/ingest_codec.h"
+#include "http_post.h"
+#include "ingest_codec.h"
 
 namespace logging
 {

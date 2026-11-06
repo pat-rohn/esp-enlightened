@@ -1,6 +1,6 @@
 #include "mqtt_session.h"
 
-#include "timeseries/timeseries.h"
+#include "timeseries.h"
 
 namespace uplink
 {
