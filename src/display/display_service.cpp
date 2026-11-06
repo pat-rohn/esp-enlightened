@@ -9,7 +9,7 @@
 #include "config.h"
 #include "display_policy.h"
 #include "panel.h"
-#include "sensors/sensors.h"
+#include "readings.h"
 #include "touch_ar1021.h"
 #include "version.h"
 
@@ -120,7 +120,7 @@ namespace display
 
     CDisplayService::~CDisplayService() = default;
 
-    bool CDisplayService::begin(const configuration::DisplaySettings &settings)
+    bool CDisplayService::begin(const configuration::DisplaySettings &settings, TwoWire &i2c)
     {
         if (settings.Type == configuration::DisplayModLcd28RevC)
         {
@@ -147,7 +147,7 @@ namespace display
 
         if (settings.Type == configuration::DisplayModLcd28RevB)
         {
-            m_Touch.reset(new CTouchAr1021(sensor::i2cBus()));
+            m_Touch.reset(new CTouchAr1021(i2c));
             m_Touch->setRotation(settings.Rotation);
             m_HasTouch = m_Touch->begin();
         }

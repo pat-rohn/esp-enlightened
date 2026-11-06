@@ -371,7 +371,7 @@ void configureDevice()
     displayService = make_unique<display::CDisplayService>(
         timeHelper.get(), sunriseAlarm.get(),
         []() { handleButton1(sunriseAlarm.get(), ledStrip.get()); });
-    if (!displayService->begin(configman::getConfig().Display))
+    if (!displayService->begin(configman::getConfig().Display, sensor::i2cBus()))
     {
       displayService.reset();
     }

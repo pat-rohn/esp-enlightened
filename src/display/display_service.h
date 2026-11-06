@@ -2,6 +2,7 @@
 #define DISPLAY_DISPLAY_SERVICE_H
 
 #include <Arduino.h>
+#include <Wire.h>
 
 #if ENABLE_DISPLAY
 
@@ -42,7 +43,9 @@ namespace display
                         std::function<void()> onButton);
         ~CDisplayService();
 
-        bool begin(const configuration::DisplaySettings &settings);
+        // `i2c` is the bus the touch controller sits on. It must be the same
+        // TwoWire object the sensors use (see sensor::i2cBus()).
+        bool begin(const configuration::DisplaySettings &settings, TwoWire &i2c);
         // Call on every loop() iteration; it paces itself.
         void loop();
         // Shown on the clock face while there is no time yet (e.g. the
