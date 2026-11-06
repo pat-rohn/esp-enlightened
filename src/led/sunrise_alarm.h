@@ -5,7 +5,7 @@
 #include <Arduino.h>
 #include "ledstrip.h"
 #include "timehelper.h"
-#include "config.h"
+#include "configman.h"
 
 namespace sunrise
 {

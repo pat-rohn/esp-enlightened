@@ -1,7 +1,7 @@
 
 
-#ifndef CONFIG_H
-#define CONFIG_H
+#ifndef CONFIGMAN_H
+#define CONFIGMAN_H
 
 #include <Arduino.h>
 #include "domain/configuration.h"

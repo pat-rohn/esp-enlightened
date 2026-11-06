@@ -36,7 +36,7 @@ uint8_t kLEDOFF = 0x0;
 #include "link/wifi_link.h"
 #include "uplink/mqtt_session.h"
 
-#include "config.h"
+#include "configman.h"
 
 #include "sensors/sensors.h"
 #include "led/leds_service.h"

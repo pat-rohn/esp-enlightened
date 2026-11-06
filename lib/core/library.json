@@ -1,0 +1,7 @@
+{
+  "name": "enlightened-core",
+  "version": "0.1.0",
+  "description": "Configuration, its codec and store, time, the sensor reading cache, serial console and firmware version. Every other library may depend on this one.",
+  "frameworks": "arduino",
+  "platforms": ["espressif32", "espressif8266"]
+}
