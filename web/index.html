@@ -278,6 +278,13 @@ async function loadAll() {
   }
 }
 
+// What this firmware build can do (/api/status Features). A device that does
+// not report the list is older firmware, which has everything.
+function has(feature) {
+  const features = S.status && S.status.Features;
+  return !Array.isArray(features) || features.includes(feature);
+}
+
 // --- Header ----------------------------------------------------------------
 function paintHeader() {
   const status = S.status;
@@ -347,6 +354,15 @@ function renderLight() {
   const view = $("view-light");
   const light = (S.status && S.status.Light) || {};
   if (!S.status) { view.innerHTML = skeleton("Reading the light from the device…"); return; }
+
+  if (!has("lamp")) {
+    view.innerHTML = `<div class="card"><h2>Sensor colour</h2>
+      <p class="small muted">${light.HasStrip
+        ? "The strip shows the CO2 or temperature reading. Light control is not part of this device's firmware."
+        : `No strip is configured. Set the number of LEDs and the data pin in
+           <a href="#/settings">Settings</a> to show the CO2 or temperature reading.`}</p></div>`;
+    return;
+  }
 
   if (!light.HasStrip) {
     view.innerHTML = `<div class="card"><h2>No light strip configured</h2>
@@ -713,8 +729,11 @@ const GROUPS = [
     "DisplayNightFrom", "DisplayNightTo", "DisplaySunrise", "DisplayRotation",
     "DisplaySCK", "DisplayMOSI", "DisplayCS", "DisplayDC", "DisplayBacklight"],
     "Type: 0 none, 1 MOD-LCD2.8RTP Rev B. Mode: 0 clock, 1 sensors, 2 both in turn. " +
-    "Brightness in %, night times as HH:MM. Backlight: GPIO on UEXT pin 3, -1 if the board is unmodified."],
+    "Brightness in %, night times as HH:MM. Backlight: GPIO on UEXT pin 3, -1 if the board is unmodified.",
+    "display"],
 ];
+// Fields that only mean something when the firmware has the feature.
+const FIELD_FEATURE = { Button1: "lamp", Button2: "lamp", Button2GetURL: "lamp" };
 const SECRETS = { WiFiPassword: "HasWiFiPassword", ApiToken: "HasApiToken",
   IngestToken: "HasIngestToken" };
 let pendingConfig = {};
@@ -727,11 +746,14 @@ function renderSettings() {
   const view = $("view-settings");
   if (!S.config) { view.innerHTML = skeleton("Reading the configuration…"); return; }
 
-  view.innerHTML = GROUPS.map(([title, names, help]) => `
+  view.innerHTML = GROUPS
+    .filter(([, , , feature]) => !feature || has(feature))
+    .map(([title, names, help]) => `
     <div class="section">${title}</div>
     ${help ? `<p class="small muted">${help}</p>` : ""}
     <div class="card"><div class="grid">
       ${names.filter((name) => name in S.config || name in SECRETS)
+             .filter((name) => !FIELD_FEATURE[name] || has(FIELD_FEATURE[name]))
              .map((name) => fieldFor(name)).join("")}
     </div></div>`).join("") + `
   <div class="actions">
@@ -815,6 +837,8 @@ function skeleton(message) {
 
 function render() {
   const locked = S.locked;
+  if (S.tab === "alarm" && !has("alarm")) S.tab = "light";
+  document.querySelector('nav a[data-tab="alarm"]').classList.toggle("hidden", !has("alarm"));
   $("lock").classList.toggle("hidden", !locked);
   document.querySelectorAll(".view").forEach((view) => view.classList.add("hidden"));
   if (!locked) $("view-" + S.tab).classList.remove("hidden");

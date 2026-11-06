@@ -9,6 +9,22 @@ untracked (it holds machine-specific ports); copy a matching `[env:...]` section
 [platformio-examples.ini](platformio-examples.ini) into your own `platformio.ini`, then
 build — PlatformIO downloads all `lib_deps` automatically.
 
+## Boards and features
+| | ESP32 / ESP32-S3 | ESP8266 (`d1_mini_lite`) |
+| --- | --- | --- |
+| Sensors, upload over HTTP/MQTT, health, Home Assistant sensor discovery | yes | yes |
+| Device page, HTTP API, serial console, setup access point, mDNS | yes | yes |
+| Sensor colour on the strip (CO2 or temperature) | yes | yes |
+| Lamp: light control, presets, buttons, sunrise alarm, HA light control | yes | no |
+| OTA | yes | no (does not fit, see below) |
+| Display (MOD-LCD2.8RTP, `ENABLE_DISPLAY=1`) | yes | no |
+
+`GET /api/status` lists what a build has in `Features` (`sensors`, `leds`,
+`lamp`, `alarm`, `ota`, `display`). On a build without the lamp, `/api/led`,
+`/api/button/1`, `/api/button/2` and `/api/alarm/test` answer `503`. The device
+page and the app hide what a device lacks; a device that reports no
+`Features` (older firmware) is treated as having everything.
+
 ## Configure Device
 - Access point will be created and device will have IP 192.168.4.1
 - Connect to http://192.168.4.1 and set the device up on the **Settings** tab
@@ -19,7 +35,8 @@ build — PlatformIO downloads all `lib_deps` automatically.
 
 ## Device Web Page
 The device serves a control page at `/`: **Light**, **Alarm** and **Settings**
-tabs, with Light as the start page. It is one gzipped asset embedded in the
+tabs, with Light as the start page (a device without the lamp shows only the
+sensor colour and has no Alarm tab). It is one gzipped asset embedded in the
 firmware — no external fonts, scripts or styles, so it works from the device's
 own access point with no internet. Source is [web/index.html](web/index.html);
 `extra_scripts/web_assets.py` compresses it into `src/web_assets.generated.h`
@@ -32,12 +49,12 @@ that does not match rather than guessing from a 404.
 | Method | Path | Notes |
 | --- | --- | --- |
 | `GET` | `/` | The page. The one route a token never gates — a browser cannot put a header on a navigation |
-| `GET` | `/api/status` | Everything live: version, uptime, WiFi, time, light, alarm, cached sensor readings |
+| `GET` | `/api/status` | Everything live: version, `Features`, uptime, WiFi, time, light, alarm, cached sensor readings |
 | `GET` | `/api/config` | Stored configuration; secrets omitted, `HasWiFiPassword`/`HasApiToken`/`HasIngestToken` say whether one is set |
 | `PUT` | `/api/config` | **Partial**: absent keys keep their stored value. Answers with the stored document plus `RestartRequired` |
-| `POST` | `/api/led` | **Partial**: `{"Brightness":40}` leaves colour and mode alone |
-| `POST` | `/api/alarm/test?seconds=` | Runs a sunrise now without touching the schedule |
-| `POST` | `/api/button/1`, `/api/button/2` | Acts as though the physical button was pressed |
+| `POST` | `/api/led` | **Partial**: `{"Brightness":40}` leaves colour and mode alone. `503` without `lamp` |
+| `POST` | `/api/alarm/test?seconds=` | Runs a sunrise now without touching the schedule. `503` without `alarm` |
+| `POST` | `/api/button/1`, `/api/button/2` | Acts as though the physical button was pressed. `503` without `lamp` |
 | `POST` | `/restart` | |
 
 **Authorization is uniform.** With an `ApiToken` set, every `/api/*` request and

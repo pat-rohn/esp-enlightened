@@ -37,6 +37,8 @@ REQUIRED_CONFIG_FIELDS = {
 # Every route the v2 contract removed. Each must be gone, not merely unused: a
 # route left behind is a second way to do something, and the reason the old API
 # had two write encodings and three ways to read the time.
+KNOWN_FEATURES = {"sensors", "leds", "lamp", "alarm", "ota", "display"}
+
 REMOVED_ROUTES = [
     ("GET", "/api/version"),
     ("GET", "/api/time"),
@@ -112,6 +114,39 @@ def check_config(config: dict[str, Any], description: str) -> None:
             raise ContractFailure(f"{description}: {flag} must be a boolean")
 
 
+def has_feature(status: dict[str, Any], feature: str) -> bool:
+    """Absent Features means older firmware, which has everything."""
+    features = status.get("Features")
+    return not isinstance(features, list) or feature in features
+
+
+def check_features(status: dict[str, Any]) -> None:
+    features = status.get("Features")
+    if features is None:
+        return
+    if not isinstance(features, list) or not all(isinstance(f, str) for f in features):
+        raise ContractFailure("GET /api/status: Features must be a list of strings")
+    unknown = set(features) - KNOWN_FEATURES
+    if unknown:
+        raise ContractFailure(f"GET /api/status: unknown Features {sorted(unknown)}")
+    for required in ("sensors", "leds"):
+        if required not in features:
+            raise ContractFailure(f"GET /api/status: Features lacks {required!r}")
+
+
+def check_unavailable_routes(base_url: str, token: str | None,
+                             status: dict[str, Any]) -> None:
+    """Routes for features a build lacks stay registered and answer 503."""
+    routes = []
+    if not has_feature(status, "lamp"):
+        routes += [("POST", "/api/led"), ("POST", "/api/button/1"), ("POST", "/api/button/2")]
+    if not has_feature(status, "alarm"):
+        routes += [("POST", "/api/alarm/test")]
+    for method, path in routes:
+        require_status(request(base_url, path, method, {}, token), 503,
+                       f"{method} {path} without the feature")
+
+
 def check_status(status: dict[str, Any]) -> None:
     if status.get("ApiVersion") != API_VERSION:
         raise ContractFailure(
@@ -133,6 +168,8 @@ def check_status(status: dict[str, Any]) -> None:
         for field in fields:
             if field not in status[group]:
                 raise ContractFailure(f"GET /api/status: missing {group}.{field}")
+
+    check_features(status)
 
     if status["Light"]["HasStrip"]:
         for field in ("Red", "Green", "Blue", "Brightness", "Mode", "Owner"):
@@ -331,6 +368,7 @@ def main() -> int:
         check_config(config, "GET /api/config")
 
         check_removed_routes(base_url, args.token)
+        check_unavailable_routes(base_url, args.token, status)
         oversized_body_survives(base_url)
 
         if args.mutations:
@@ -343,19 +381,21 @@ def main() -> int:
                         {"SunriseSettings": {"Monday": {"AlarmTime": "25:00"}}},
                         args.token),
                 400, "invalid alarm time PUT /api/config")
-            require_status(
-                request(base_url, "/api/led", "POST", {"Mode": 999}, args.token),
-                400, "out-of-range POST /api/led")
+            if has_feature(status, "lamp"):
+                require_status(
+                    request(base_url, "/api/led", "POST", {"Mode": 999}, args.token),
+                    400, "out-of-range POST /api/led")
 
             check_partial_writes(base_url, args.token, config)
-            if status["Light"]["HasStrip"]:
+            if status["Light"]["HasStrip"] and has_feature(status, "lamp"):
                 check_partial_light(base_url, args.token, status["Light"])
 
         if args.commands:
-            require_status(request(base_url, "/api/button/1", "POST", token=args.token),
-                           200, "POST /api/button/1")
-            require_status(request(base_url, "/api/button/2", "POST", token=args.token),
-                           200, "POST /api/button/2")
+            if has_feature(status, "lamp"):
+                require_status(request(base_url, "/api/button/1", "POST", token=args.token),
+                               200, "POST /api/button/1")
+                require_status(request(base_url, "/api/button/2", "POST", token=args.token),
+                               200, "POST /api/button/2")
             require_status(request(base_url, "/restart", "POST", token=args.token),
                            200, "POST /restart")
     except ContractFailure as error:

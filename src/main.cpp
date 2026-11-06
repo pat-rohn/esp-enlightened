@@ -4,8 +4,7 @@
 #include <memory>
 #include <time.h>
 #include <utility>
-#include "ArduinoMqttClient.h"
-#include "handle_buttons.h"
+#include "build_features.h"
 #include "logging.h"
 #include "chip_info.h"
 #include "version.h"
@@ -39,13 +38,19 @@ uint8_t kLEDOFF = 0x0;
 #include "configman.h"
 
 #include "sensors.h"
-#include "leds_service.h"
+#include "ledstrip.h"
 #include "sensor_color_policy.h"
-#include "button_inputs.h"
 #include "webpage.h"
-#include "sunrise_alarm.h"
+#if HAS_LAMP
+#include "button_inputs.h"
+#include "handle_buttons.h"
+#include "leds_service.h"
 #include "mqtt_events.h"
+#include "sunrise_alarm.h"
+#endif
+#if HAS_OTA
 #include "ota_update.h"
+#endif
 #include "serial_console.h"
 #if ENABLE_DISPLAY
 #include "display_service.h"
@@ -66,9 +71,13 @@ std::unique_ptr<CTimeHelper> timeHelper = make_unique<CTimeHelper>();
 
 std::unique_ptr<timeseries::CTimeseries> timeSeries;
 std::unique_ptr<LedStrip> ledStrip;
+#if HAS_LAMP
 std::unique_ptr<CLEDService> ledService;
+#endif
 std::unique_ptr<webpage::CWebPage> webPage;
+#if HAS_LAMP
 std::unique_ptr<sunrise::CSunriseAlarm> sunriseAlarm;
+#endif
 std::unique_ptr<logging::CLogger> logger;
 #if ENABLE_DISPLAY
 std::unique_ptr<display::CDisplayService> displayService;
@@ -145,11 +154,15 @@ void startLedControl()
     return;
   }
   Serial.println("startLedControl");
+#if HAS_LAMP
   ledStrip->beginPixels(!configman::getConfig().AlarmSettings.IsActivated);
   if (configman::getConfig().AlarmSettings.IsActivated)
   {
     Serial.println("Is Alarm Clock");
   }
+#else
+  ledStrip->beginPixels(true);
+#endif
 }
 
 void configureDevice()
@@ -163,8 +176,10 @@ void configureDevice()
   // Holds the sunrise alarm, so it goes first.
   displayService.reset();
 #endif
+#if HAS_LAMP
   sunriseAlarm.reset();
   ledService.reset();
+#endif
   ledStrip.reset();
   mqtt.reset();
   {
@@ -181,7 +196,9 @@ void configureDevice()
   if (!configman::getConfig().IsOfflineMode)
   {
     mqtt->connect();
+#if HAS_LAMP
     mqtt_events::setup(mqtt->client(), configman::getConfig().MQTTTopic);
+#endif
     if (configman::getConfig().UseMQTT)
     {
       timeSeries = make_unique<ts_mqtt::CTimeseriesMQTT>(configman::getConfig().MQTTTopic, configman::getConfig().ServerAddress, timeHelper.get(), mqtt->client(), configman::getConfig().SensorID);
@@ -195,6 +212,7 @@ void configureDevice()
   }
 
   ledStrip = make_unique<LedStrip>(configman::getConfig().LEDPin, configman::getConfig().NumberOfLEDs);
+#if HAS_LAMP
   ledService = make_unique<CLEDService>(ledStrip.get());
   // always created so alarm settings can be activated at runtime via config save
   sunriseAlarm = make_unique<sunrise::CSunriseAlarm>(ledStrip.get(), timeHelper.get());
@@ -243,13 +261,17 @@ void configureDevice()
   button_inputs::button1.pin = configman::getConfig().Button1;
   button_inputs::button2.pin = configman::getConfig().Button2;
   button_inputs::start();
+#endif
   webPage = make_unique<webpage::CWebPage>();
   runtimeCommands.restartTriggered.store(false);
   runtimeCommands.buttonPressed1.store(false);
   runtimeCommands.buttonPressed2.store(false);
-  webPage->setLEDService(ledService.get());
+  webPage->setLedStrip(ledStrip.get());
   webPage->setTimeHelper(timeHelper.get());
+#if HAS_LAMP
+  webPage->setLEDService(ledService.get());
   webPage->setSunriseAlarm(sunriseAlarm.get());
+#endif
   webPage->setTriggerFlag(&runtimeCommands.restartTriggered);
   webPage->setButtonsPressed(&runtimeCommands.buttonPressed1, &runtimeCommands.buttonPressed2);
 }
@@ -283,7 +305,7 @@ bool measureAndSendSensorData()
   // Hand the readings to the cache the HTTP task reads from; see sensors.h.
   sensor::cacheValues(values);
 
-  if (configman::getConfig().NumberOfLEDs > 0 && !configman::getConfig().AlarmSettings.IsActivated)
+  if (configman::getConfig().NumberOfLEDs > 0 && !(HAS_LAMP && configman::getConfig().AlarmSettings.IsActivated))
   {
     led::applySensorColor(*ledStrip, values);
   }
@@ -392,7 +414,9 @@ void setup()
   configureDevice();
   if (!wifiLink.isAccessPoint() && !configman::getConfig().IsOfflineMode)
   {
+#if HAS_OTA
     ota_update::begin(configman::getConfig());
+#endif
   }
   startLedControl();
 
@@ -463,9 +487,11 @@ void setup()
                        configman::getConfig().LightHigh.Green,
                        configman::getConfig().LightHigh.Blue);
 
+#if HAS_LAMP
     mqtt_events::sendStateTopic(ledStrip->getColor(),
                                 ledStrip->m_LEDMode == LedStrip::LEDModes::on,
                                 ledStrip->m_Factor);
+#endif
   }
   Serial.println("Succesfully set up");
   Serial.println(wifiLink.ip());
@@ -497,6 +523,7 @@ void setup()
 #endif
 }
 
+#if HAS_LAMP
 void handleMQTT()
 {
   if (configman::getConfig().NumberOfLEDs > 0 && mqtt_events::poll())
@@ -518,6 +545,7 @@ void handleMQTT()
     mqtt_events::sendStateTopic(c, ledStrip->m_LEDMode == LedStrip::LEDModes::on, ledStrip->m_Factor);
   }
 }
+#endif
 
 void checkWebpageTriggers()
 {
@@ -526,10 +554,12 @@ void checkWebpageTriggers()
   if (configman::applyStagedConfig())
   {
     Serial.println("----------------------------- CONFIG CHANGED -----------------------------\n\n");
+#if HAS_LAMP
     if (sunriseAlarm != nullptr)
     {
       sunriseAlarm->applySettings(configman::getConfig().AlarmSettings);
     }
+#endif
   }
   if (runtimeCommands.restartTriggered.load())
   {
@@ -544,6 +574,7 @@ void checkWebpageTriggers()
 #endif
     ESP.restart();
   }
+#if HAS_LAMP
   if (runtimeCommands.buttonPressed1.load())
   {
     Serial.println("----------------------------- BUTTON1 PRESSED -----------------------------\n\n");
@@ -556,6 +587,7 @@ void checkWebpageTriggers()
     handleButton2();
     runtimeCommands.buttonPressed2.store(false);
   }
+#endif
 }
 
 unsigned long lastLoopTime = 0;
@@ -564,13 +596,17 @@ unsigned long nextInterval = 500;
 
 void loop()
 {
+#if HAS_OTA
   ota_update::handle();
+#endif
 #ifdef ESP32
   // if button is pressed, the watchdog seems not to be triggered in the empty loop anymore.
   // maybe the related to this? https://github.com/espressif/arduino-esp32/issues/2493
   vTaskDelay(pdMS_TO_TICKS(1));
 #endif
+#if HAS_LAMP
   handleButtons(sunriseAlarm.get(), ledStrip.get());
+#endif
 #if ENABLE_DISPLAY
   // Before the interval gate: touch must answer as fast as a button.
   if (displayService != nullptr)
@@ -589,7 +625,9 @@ void loop()
   // Stages like a web write, so checkWebpageTriggers() applies it below.
   serial_console::poll(&runtimeCommands.restartTriggered);
   checkWebpageTriggers();
+#if HAS_LAMP
   handleMQTT();
+#endif
 
   if (millis() - lastLoopTime < nextInterval)
   {
@@ -648,7 +686,9 @@ void loop()
     if (mqtt->enabled() && !mqtt->connected())
     {
       mqtt->connect();
+#if HAS_LAMP
       mqtt_events::subscribe();
+#endif
     }
     if (!timeHelper->isTimeSet())
     {
@@ -694,16 +734,15 @@ void loop()
   // test sunrise [F11] is playing -- which can happen with the schedule off.
   // Note the armed-but-idle case still skips runModeAction(), as before: a
   // leftover animated mode must not play while waiting for the alarm.
+#if HAS_LAMP
   const bool sunriseOwnsStrip =
       sunriseAlarm != nullptr &&
       (configman::getConfig().AlarmSettings.IsActivated || sunriseAlarm->isRunning());
   if (sunriseOwnsStrip)
   {
     sunriseAlarm->run();
-    // Serial.println(ESP.getFreeHeap());
+    return;
   }
-  else
-  {
-    loopTime = ledStrip->runModeAction();
-  }
+#endif
+  loopTime = ledStrip->runModeAction();
 }
