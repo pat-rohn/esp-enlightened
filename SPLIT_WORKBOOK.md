@@ -137,6 +137,50 @@ Changed or dropped from the plan, and why:
 - **S1.5 `Device` struct: not done.** `main.cpp` is the WiFi app's
   composition root and moves as a whole in S2.
 
+**S2 done.**
+
+| Commit | Step |
+| --- | --- |
+| `0b0beca` | `lib/core`; `config.h` → `configman.h` (16 installed libraries ship a `config.h`); `version_gen.py` writes into `lib/core/src` |
+| `efa8459` | `lib/leds`, `lib/lamp`, `lib/ota` |
+| `3da4885` | `lib/sensors`, `lib/link`, `lib/uplink`, `lib/display`; fixes `MyWire`, a copy of `Wire` made during static init that the new link order made empty (touch not found) |
+| `6358663` | ESP8266 scope cut: lamp and OTA are ESP32-only (`library.json` platform filter, `src/build_features.h`); lamp and alarm routes answer 503; `/api/status` `Features`; device page and `api_contract.py` follow it |
+| `07ebc96` | Unused PubSubClient dropped; S3 env in CI |
+| `7cc2642` | README code layout and board table, `DESGIN.md` tree, path note in `BUGS.md` |
+
+Flash after S2: Feather 1,269,965 (+2 KB vs. baseline), S3 1,221,809,
+D1 mini 503,548 (−28 KB). Deviations:
+
+- **`src/` stays the WiFi app**; no `apps/wifi-node/` yet. With one app,
+  moving it would only change every `platformio.ini`, CI and the page
+  scripts. Move it when the second app (BLE clock) arrives.
+- **Host tests still include sources by relative path**, now from `lib/`;
+  building libraries in the native env was not needed.
+- **No `dependencies` in `library.json`.** The envs keep their `lib_deps`;
+  the ESP8266 env never listed LovyanGFX, and the lamp and OTA libraries use
+  only the framework and NeoPixel/ArduinoMqttClient, which the env needs anyway.
+- Not tested on a real ESP8266: the D1 mini build compiles, but no D1 mini
+  was connected. Check `api_contract.py` and the device page on one.
+
+**S3 done (local).** `../enlightened-protocol` is a local git repo
+(`861b074`), not published. It holds JSON Schemas for the four ingest bodies
+and the device API (status with `Features`, config), MQTT topics, vectors
+taken from the firmware codec, the stored-config fixture and real
+`/api/status` answers, and `check.py`.
+
+| Repo | Commit (branch) | Test |
+| --- | --- | --- |
+| esp-enlightened | `c547115` (`split`) | `test_protocol_vectors.cpp`: builds each body byte for byte |
+| go-iotedge | `743fefd` (`protocol-vectors`) | `TestProtocolVectors*`: strict decode (unknown fields fail) and compare |
+| enlightened | `0ca1fb4`, `61688c0` (`split`) | `Features` gating in the app; `npm run check:protocol`: config keys, editable fields, `DeviceFeature` |
+
+All three skip when `../enlightened-protocol` is missing, so CI and other
+checkouts keep passing. A renamed field in a vector fails the firmware and
+go-iotedge tests; a renamed config key fails the app check (verified).
+
+Open for S3.7: publishing the protocol repo (GitHub) and fetching a pinned
+version in esp-enlightened's CI. Until then CI skips the vector tests.
+
 ## Rules for all phases
 
 1. **Each phase changes no behaviour.** The device page, HTTP API v2,
