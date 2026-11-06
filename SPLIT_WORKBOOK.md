@@ -62,7 +62,14 @@ About 10k lines in `src/`. Coupling that blocks a split:
     it costs nothing real.
   - The API stays the same on every board. Routes for missing features stay
     registered and answer `503 "… is not available on this device"`, as
-    `/api/alarm/test` already does. No `kApiVersion` bump, no app change.
+    `/api/alarm/test` already does. No `kApiVersion` bump.
+  - `/api/status` gets an additive `Features` list (e.g.
+    `["sensors","leds","lamp","alarm","display","ota"]`). The app and the
+    device page show the light and alarm controls only for listed features;
+    a missing `Features` (older firmware) means "everything". Without it the
+    app would offer light and alarm controls on any D1 mini with a WS2812,
+    because it decides on `NumberOfLEDs > 0` alone
+    (`enlightened/src/app/led-detail/led-detail.component.ts:118`).
   - `Configuration` and its codec stay complete on every board (core is
     portable), so a config saved through the app keeps its alarm and display
     keys on an ESP8266. It costs a few hundred bytes of RAM.
@@ -310,8 +317,11 @@ more complex CI. Rejected for now.
       `d1_mini_lite` stops linking `lamp`, `ota`, `display`; add the
       `espressif32` platform filter to their `library.json`; the wifi-node
       app builds those parts only on ESP32; the LED, button and alarm routes
-      answer 503 on ESP8266. Check the device page hides or tolerates the
-      missing alarm/light sections (`check_page.py` against a D1 mini).
+      answer 503 on ESP8266. `/api/status` reports `Features`; the device
+      page hides what isn't listed (`check_page.py` against a D1 mini).
+      Matching app change in `enlightened` (separate commit there): read
+      `Features` in `adapters/device-status.ts`, gate the light and alarm UI
+      on it, keep "absent = everything".
       Record the new ESP8266 flash/RAM figures.
       Trim per-env `lib_deps` in `platformio-examples.ini`. `ENABLE_DISPLAY`
       becomes "link `lib/display` or not".
@@ -364,7 +374,9 @@ Device firmware gets no new runtime dependency.
 ### Steps
 
 - [ ] S3.1 Create the repo; write the schemas from the contract table in the
-      iot-workspace skill and the README's API v2 section.
+      iot-workspace skill and the README's API v2 section. go-iotedge's
+      `openapi.yaml` describes only its read API (`/api/v1`), not the ingest
+      endpoints, so it stays where it is.
 - [ ] S3.2 Make vectors from **real output**: capture the bodies the
       current firmware sends (native test calling the S1.3 encoders), and
       `GET /api/config`/`/api/status` from `api_contract.py`.
@@ -375,7 +387,9 @@ Device firmware gets no new runtime dependency.
       `device-fields.ts` match `schemas/device-api`. (Separate commit there.)
 - [ ] S3.6 Point the iot-workspace skill's contract section at the protocol
       repo instead of duplicating the tables; add the repo to the workspace map.
-- [ ] S3.7 CI in all three consumers checks out the pinned protocol version.
+- [ ] S3.7 CI: only esp-enlightened has CI today; its native-test job
+      fetches the pinned protocol version. go-iotedge and enlightened run the
+      vector tests locally (`go test ./...`, `npm test`) until they get CI.
 
 ### S3 acceptance
 
