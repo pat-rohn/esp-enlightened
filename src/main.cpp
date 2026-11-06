@@ -258,7 +258,16 @@ void configureDevice()
   if (configman::getConfig().Display.Type != configuration::DisplayNone)
   {
     displayService = make_unique<display::CDisplayService>(
-        timeHelper.get(), sunriseAlarm.get(),
+        timeHelper.get(),
+        []() {
+          display::SunriseState state;
+          if (sunriseAlarm != nullptr)
+          {
+            state.running = sunriseAlarm->isRunning();
+            state.progress = sunriseAlarm->progress();
+          }
+          return state;
+        },
         []() { handleButton1(sunriseAlarm.get(), ledStrip.get()); });
     if (!displayService->begin(configman::getConfig().Display, sensor::i2cBus()))
     {

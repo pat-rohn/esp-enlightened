@@ -11,13 +11,20 @@
 
 #include "domain/configuration.h"
 #include "timehelper.h"
-#include "led/sunrise_alarm.h"
 
 namespace display
 {
     class CPanel;
     class CBacklight;
     class CTouchAr1021;
+
+    // The sunrise as the display needs it. `progress` is 0..1 while a
+    // sunrise runs and negative otherwise, like CSunriseAlarm::progress().
+    struct SunriseState
+    {
+        bool running = false;
+        double progress = -1.0;
+    };
 
     // What the display cannot read itself: the app owns the network link
     // and the MQTT client.
@@ -45,7 +52,7 @@ namespace display
     public:
         // `onButton` does what a press of physical button 1 does: stop a
         // running sunrise, otherwise cycle the light presets.
-        CDisplayService(CTimeHelper *timeHelper, sunrise::CSunriseAlarm *sunriseAlarm,
+        CDisplayService(CTimeHelper *timeHelper, std::function<SunriseState()> sunrise,
                         std::function<void()> onButton);
         ~CDisplayService();
 
@@ -82,7 +89,8 @@ namespace display
         bool isNight() const;
 
         CTimeHelper *m_TimeHelper;
-        sunrise::CSunriseAlarm *m_SunriseAlarm;
+        std::function<SunriseState()> m_Sunrise;
+        SunriseState sunrise() const;
         std::function<void()> m_OnButton;
         std::unique_ptr<CPanel> m_Panel;
         std::unique_ptr<CBacklight> m_Backlight;
