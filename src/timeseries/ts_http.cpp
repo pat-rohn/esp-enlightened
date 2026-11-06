@@ -1,18 +1,7 @@
 
 
 #include "ts_http.h"
-#include <ArduinoJson.h>
 #include "timeseries.h"
-
-#ifdef ESP8266
-#include <ESP8266WiFi.h>
-#include <ESP8266HTTPClient.h>
-#endif /* ESP8266 */
-
-#ifdef ESP32
-#include "WiFi.h"
-#include <HTTPClient.h>
-#endif /* ESP32 */
 
 using namespace timeseries;
 
@@ -34,22 +23,20 @@ namespace ts_http
 
     bool CTimeseriesHttp::sendData()
     {
-        JsonDocument doc;
+        std::vector<ingest::Series> series;
         for (auto const &ts : m_Data)
         {
-            JsonObject tsEntry = doc.add<JsonObject>();
-            tsEntry["Tag"] = ts.first;
-            JsonArray tsValuesTS = tsEntry["Timestamps"].to<JsonArray>();
-            JsonArray tsValuesV = tsEntry["Values"].to<JsonArray>();
-            for (auto val : ts.second.m_DataSeries)
+            ingest::Series entry;
+            entry.Tag = ts.first;
+            for (auto const &val : ts.second.m_DataSeries)
             {
-                tsValuesTS.add(val.Timestamp);
-                String strVal = convertValue(val.Value);
-                tsValuesV.add(strVal);
+                entry.Points.push_back({val.Timestamp, val.Value});
             }
+            series.push_back(entry);
         }
-        Serial.println(doc.as<String>());
-        if (postData(doc.as<String>(), "/timeseries/save"))
+        const String body = ingest::encodeUpload(series);
+        Serial.println(body);
+        if (postData(body, "/timeseries/save"))
         {
             m_Data.clear();
             return true;

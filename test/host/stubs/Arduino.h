@@ -2,6 +2,7 @@
 
 #include <cstdarg>
 #include <cstdlib>
+#include <cstdint>
 #include <cstdio>
 #include <string>
 #include <type_traits>
@@ -20,7 +21,34 @@ public:
   {
   }
 
+  // Arduino's String(double, decimals): fixed notation, rounded.
+  String(double value, unsigned int decimals)
+  {
+    char buffer[64];
+    std::snprintf(buffer, sizeof(buffer), "%.*f", static_cast<int>(decimals), value);
+    value_ = buffer;
+  }
+
   const char *c_str() const { return value_.c_str(); }
+
+  // Lets ArduinoJson serialize straight into a String, as it does on the
+  // device.
+  size_t write(uint8_t c)
+  {
+    value_ += static_cast<char>(c);
+    return 1;
+  }
+  size_t write(const uint8_t *data, size_t length)
+  {
+    value_.append(reinterpret_cast<const char *>(data), length);
+    return length;
+  }
+
+  int indexOf(const char *value) const
+  {
+    const size_t index = value_.find(value == nullptr ? "" : value);
+    return index == std::string::npos ? -1 : static_cast<int>(index);
+  }
 
   // requiresRestart() compares stored strings field by field, so the stub
   // needs real equality rather than falling back to pointer comparison.

@@ -30,9 +30,6 @@ namespace logging
         bool m_IsOnline;
 
     private:
-        bool postData(const String &root, const String &url);
-
-    private:
         String m_ServerAddress;
         String m_DeviceID;
         String m_IngestToken;

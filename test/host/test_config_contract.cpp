@@ -64,6 +64,12 @@ void test_sunrise_ramps_from_the_night_level_to_full();
 void test_sunrise_colour_goes_from_black_through_orange_to_warm_white();
 void test_rgb565_packs_the_channels();
 void test_next_alarm_is_today_tomorrow_or_next_week();
+void test_init_device_body();
+void test_health_body();
+void test_upload_body_sends_values_as_text();
+void test_log_body();
+void test_small_values_keep_their_digits();
+void test_server_url_adds_http_only_to_a_bare_address();
 
 namespace
 {
@@ -205,5 +211,11 @@ int main()
   RUN_TEST(test_current_config_fixture_has_the_complete_public_contract);
   RUN_TEST(test_legacy_minimal_config_fixture_remains_a_valid_document);
   RUN_TEST(test_partial_light_fixture_preserves_the_m6_regression_case);
+  RUN_TEST(test_init_device_body);
+  RUN_TEST(test_health_body);
+  RUN_TEST(test_upload_body_sends_values_as_text);
+  RUN_TEST(test_log_body);
+  RUN_TEST(test_small_values_keep_their_digits);
+  RUN_TEST(test_server_url_adds_http_only_to_a_bare_address);
   return UNITY_END();
 }
