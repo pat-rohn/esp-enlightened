@@ -2,7 +2,6 @@
 
 #if ENABLE_DISPLAY
 
-#include <WiFi.h>
 #include <time.h>
 
 #include "backlight.h"
@@ -566,9 +565,8 @@ namespace display
         m_LastInfoRepaint = millis();
 
         const configuration::Configuration &config = configman::getConfig();
-        const LinkStatus link = m_LinkStatus ? m_LinkStatus() : LinkStatus{false, config.UseMQTT, false};
-        const bool connected = !link.accessPoint && WiFi.status() == WL_CONNECTED;
-        const int rssi = connected ? WiFi.RSSI() : 0;
+        const LinkStatus link = m_LinkStatus ? m_LinkStatus() : LinkStatus{};
+        const int rssi = link.connected ? link.rssi : 0;
         const int quality = display_policy::wifiQuality(rssi);
         const display_policy::Uptime up = display_policy::uptime(millis() / 1000);
 
@@ -576,11 +574,11 @@ namespace display
         String signal = "-";
         if (link.accessPoint)
         {
-            wifi = "Access point " + config.WiFiName;
+            wifi = "Access point " + link.network;
         }
-        else if (connected)
+        else if (link.connected)
         {
-            wifi = WiFi.SSID();
+            wifi = link.network;
             signal = String(rssi) + " dBm  " + String(quality) + " %";
         }
         else
@@ -590,15 +588,14 @@ namespace display
         String uptime = String(up.days) + "d " + twoDigits(up.hours) + ":" + twoDigits(up.minutes) + ":" +
                         twoDigits(up.seconds);
         const char *mqtt = !link.mqttEnabled ? "off" : link.mqttConnected ? "connected" : "not connected";
-        const IPAddress ip = link.accessPoint ? WiFi.softAPIP() : WiFi.localIP();
 
         const String rows[][2] = {
             {"Name", config.SensorID},
             {"Host", config.SensorID + ".local"},
-            {"IP", ip.toString()},
+            {"IP", link.ip},
             {"Wi-Fi", wifi},
             {"Signal", signal},
-            {"MAC", WiFi.macAddress()},
+            {"MAC", link.mac},
             {"MQTT", mqtt},
             {"Time", m_TimeHelper != nullptr && m_TimeHelper->isTimeSet() ? "synced" : "not synced"},
             {"Uptime", uptime},
