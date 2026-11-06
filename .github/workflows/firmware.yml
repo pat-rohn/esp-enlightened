@@ -23,6 +23,7 @@ jobs:
         environment:
           - d1_mini_lite
           - featheresp32
+          - waveshare-esp32-s3-n8r8
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
