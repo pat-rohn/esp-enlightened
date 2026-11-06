@@ -92,8 +92,94 @@ About 10k lines in `src/`. Coupling that blocks a split:
 | Env | Flash | RAM |
 | --- | --- | --- |
 | `d1_mini_lite` | 531,553 / 958,448 (55.5%) | 43,732 / 81,920 (53.4%) |
-| `featheresp32` | to do (S1.0) | |
-| `waveshare-esp32-s3-n8r8` | to do (S1.0) | |
+| `featheresp32` | 1,267,949 / 1,310,720 (96.7%) | 54,340 / 327,680 (16.6%) |
+| `waveshare-esp32-s3-n8r8` | 1,219,557 / 3,342,336 (36.5%) | 52,728 |
+
+The Feather is at 96.7% of its app partition. Every seam has to stay
+flash-neutral there, and BLE will not fit without a different partition
+table.
+
+Test device: `DisplayTest` (Feather HUZZAH32 + MOD-LCD2.8RTP Rev B), on USB
+`/dev/ttyUSB0` and at 192.168.1.201, MQTT on. `api_contract.py --mutations
+--commands` and `check_page.py` pass against it at 4af2429.
+
+## Status (2026-11-06, branch `split`)
+
+**S1 done**, with less than planned. Each seam was flashed to DisplayTest and
+checked (WiFi, mDNS, display, MQTT, init/health/log to go-iotedge).
+
+| Commit | Seam |
+| --- | --- |
+| `7a7908c` | Reading cache (`readings.h`) apart from the sensor drivers; display gets its I2C bus from main |
+| `3201a49` | `uplink/ingest_codec`: one encoder per ingest body, host-tested; one HTTP POST helper |
+| `c5d69b4` | `link/wifi_link`: station connect, setup AP, mDNS; display gets link status from the app |
+| `4eec15c` | Display gets `SunriseState` through a callback |
+| `1a18f0a` | `uplink/mqtt_session` and the logger move to `uplink/` |
+
+Flash after S1: Feather 1,267,469 (−480 B), S3 1,219,077, D1 mini 531,097.
+`main.cpp` 861 → 709 lines.
+
+Changed or dropped from the plan, and why:
+
+- **S1.1 settings injection: reduced.** `configman` is part of core, and
+  every library may depend on core, so reading the config there is not a
+  wrong-direction dependency. Only the real cross-library edges were cut
+  (sensor cache, I2C bus, sunrise, WiFi). After S1 no file includes anything
+  outside core and its own planned library.
+- **S1.2 `ILink` interface: not added.** There is one link (WiFi); the
+  display takes a plain `LinkStatus` struct from the app. The BLE work can
+  extract an interface when there is a second implementation.
+- **S1.3 `IUplink`: reduced** to the codec, the HTTP helper and the MQTT
+  session. `CTimeseries` already has virtual `newValue/sendData/initDevice/
+  reportHealth`. No `NullUplink`: offline mode is two null checks.
+- **S1.4 config sections: dropped.** Pure renaming across ~100 call sites
+  with no library needing it.
+- **S1.5 `Device` struct: not done.** `main.cpp` is the WiFi app's
+  composition root and moves as a whole in S2.
+
+**S2 done.**
+
+| Commit | Step |
+| --- | --- |
+| `0b0beca` | `lib/core`; `config.h` → `configman.h` (16 installed libraries ship a `config.h`); `version_gen.py` writes into `lib/core/src` |
+| `efa8459` | `lib/leds`, `lib/lamp`, `lib/ota` |
+| `3da4885` | `lib/sensors`, `lib/link`, `lib/uplink`, `lib/display`; fixes `MyWire`, a copy of `Wire` made during static init that the new link order made empty (touch not found) |
+| `6358663` | ESP8266 scope cut: lamp and OTA are ESP32-only (`library.json` platform filter, `src/build_features.h`); lamp and alarm routes answer 503; `/api/status` `Features`; device page and `api_contract.py` follow it |
+| `07ebc96` | Unused PubSubClient dropped; S3 env in CI |
+| `7cc2642` | README code layout and board table, `DESGIN.md` tree, path note in `BUGS.md` |
+
+Flash after S2: Feather 1,269,965 (+2 KB vs. baseline), S3 1,221,809,
+D1 mini 503,548 (−28 KB). Deviations:
+
+- **`src/` stays the WiFi app**; no `apps/wifi-node/` yet. With one app,
+  moving it would only change every `platformio.ini`, CI and the page
+  scripts. Move it when the second app (BLE clock) arrives.
+- **Host tests still include sources by relative path**, now from `lib/`;
+  building libraries in the native env was not needed.
+- **No `dependencies` in `library.json`.** The envs keep their `lib_deps`;
+  the ESP8266 env never listed LovyanGFX, and the lamp and OTA libraries use
+  only the framework and NeoPixel/ArduinoMqttClient, which the env needs anyway.
+- Not tested on a real ESP8266: the D1 mini build compiles, but no D1 mini
+  was connected. Check `api_contract.py` and the device page on one.
+
+**S3 done (local).** `../enlightened-protocol` is a local git repo
+(`861b074`), not published. It holds JSON Schemas for the four ingest bodies
+and the device API (status with `Features`, config), MQTT topics, vectors
+taken from the firmware codec, the stored-config fixture and real
+`/api/status` answers, and `check.py`.
+
+| Repo | Commit (branch) | Test |
+| --- | --- | --- |
+| esp-enlightened | `c547115` (`split`) | `test_protocol_vectors.cpp`: builds each body byte for byte |
+| go-iotedge | `743fefd` (`protocol-vectors`) | `TestProtocolVectors*`: strict decode (unknown fields fail) and compare |
+| enlightened | `0ca1fb4`, `61688c0` (`split`) | `Features` gating in the app; `npm run check:protocol`: config keys, editable fields, `DeviceFeature` |
+
+All three skip when `../enlightened-protocol` is missing, so CI and other
+checkouts keep passing. A renamed field in a vector fails the firmware and
+go-iotedge tests; a renamed config key fails the app check (verified).
+
+Open for S3.7: publishing the protocol repo (GitHub) and fetching a pinned
+version in esp-enlightened's CI. Until then CI skips the vector tests.
 
 ## Rules for all phases
 
