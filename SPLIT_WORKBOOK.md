@@ -509,25 +509,48 @@ Found on a D1 mini (`BennyCO2`, SCD40, one WS2812) in `esp-multi` on
 
 Steps (one commit each, each builds, host tests pass):
 
-- [ ] S4.1 `RetryBackoff` in `lib/core/src/domain` (doubling delay with a
+- [x] S4.1 `RetryBackoff` in `lib/core/src/domain` (doubling delay with a
       cap, a reset on success, safe across `millis()` rollover), with host
       tests.
-- [ ] S4.2 MQTT: no connect attempt when the broker host is empty (log it
+- [x] S4.2 MQTT: no connect attempt when the broker host is empty (log it
       once); back off on a failed connect; subscribe only after a successful
       connect. `mqtt_events::poll()` stays silent without a client.
-- [ ] S4.3 HTTP: `http_post` does nothing when no server is set, uses a
+- [x] S4.3 HTTP: `http_post` does nothing when no server is set, uses a
       short timeout (about 3 s, connect timeout too on ESP32) and backs off
       after a transport error. This covers the logger, `initDevice`,
       health and uploads.
-- [ ] S4.4 Cap the HTTP upload buffer per series and drop the oldest
+- [x] S4.4 Cap the HTTP upload buffer per series and drop the oldest
       readings.
-- [ ] S4.5 Time sync no longer gates the loop: retry NTP with a backoff,
+- [x] S4.5 Time sync no longer gates the loop: retry NTP with a backoff,
       and measure and drive the LEDs without a clock. Readings go to the
       uplink only once the clock is set (no 1970 timestamps); a deep-sleep
       node stays awake until it can send, as today.
 - [ ] S4.6 When S1.3's `IUplink` arrives: a missing server is a
       `NullUplink`, and `CLogger` writes to Serial only. Until then the
       checks from S4.2 and S4.3 cover it.
+
+Status (2026-11-07, branch `split`): S4.1 to S4.5 done, not yet flashed.
+
+| Commit | Step |
+| --- | --- |
+| `e8dbf4b` | S4.1 `domain/retry_backoff.h`, host-tested; the touch driver uses it instead of `touch::nextBackoffMs` |
+| `37e8ef3` | S4.2 MQTT: no attempt without a broker (logged once), 5 s → 1 min backoff, `connect()` is true only for a new connection and `main.cpp` subscribes only then; `mqtt_events::poll()` silent |
+| `b44ef3c` | S4.3 `postJson()`: no host → no request (logged once), 3 s timeout (connect too on ESP32), 5 s → 1 min backoff shared by all posts after a transport error; any HTTP answer resets it |
+| `2df7c58` | S4.4 `CTimeseriesData` in `timeseries_data.h`, at most 30 readings per series, oldest dropped; host-tested |
+| `64cae73`, `dac4215` | S4.5 NTPClient replaced by background SNTP (`configTime`): `startSync()` returns at once, `isTimeSet()` checks `time()`. Upload and the sunrise alarm wait for the clock; LEDs and display do not. NTPClient dropped from `platformio-examples.ini` |
+| `922a0f0` | Part of S4.6: `CLogger` prints to Serial only when no server is set; `m_IsOnline` starts false |
+
+Deviation from S4.5: no NTP backoff. SNTP retries in the background without
+blocking, so there is nothing to back off. Side effect: on the ESP32 the
+clock survives deep sleep, so a waking node can send at once. The time zone
+is still set only once the node is online, as before.
+
+Not covered yet: a lost WiFi connection still `return`s from the loop before
+measuring (`connectWifi()` in `src/main.cpp`). That is outside the cases
+below; it needs its own step if it shows up on a device.
+
+Flash after S4.5: Feather 1,269,501, S3 1,221,321, D1 mini 501,544. The local
+`platformio.ini` still lists NTPClient; remove it there as well.
 
 S4 acceptance, on a D1 mini and on DisplayTest:
 
