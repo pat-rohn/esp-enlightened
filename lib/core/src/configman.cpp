@@ -32,6 +32,31 @@ namespace configman
         return previous;
     }
 
+    // Writes the full config (secrets included) to flash.
+    bool persist(const Configuration *toStore)
+    {
+        const JsonDocument doc = configuration::toJson(toStore, /*revealSecrets=*/true);
+        if (doc.overflowed())
+        {
+            Serial.println("Config not saved: out of memory");
+            return false;
+        }
+        return configstore::writeJson(kPathToConfig, doc);
+    }
+
+    // Keeps an unreadable config.json before defaults overwrite it, so the
+    // old settings can still be recovered by hand.
+    void keepBadConfig()
+    {
+        if (configstore::rename(kPathToConfig, kPathToBadConfig))
+        {
+            Serial.printf("Kept the unreadable config as %s\n", kPathToBadConfig);
+        }
+    }
+
+    int failedApplies = 0;
+    unsigned long lastFailedApply = 0;
+
     void begin()
     {
         configstore::begin();
@@ -68,6 +93,7 @@ namespace configman
         if (!res.first)
         {
             Serial.println("Well, store default then");
+            keepBadConfig();
             auto defaultConf = Configuration();
             if (!saveConfig(&defaultConf))
             {
@@ -88,6 +114,10 @@ namespace configman
         {
             Configuration defaultConf = Configuration();
             Serial.print("Invalid config. write default.");
+            if (!configStr.isEmpty())
+            {
+                keepBadConfig();
+            }
             if (!saveConfig(&defaultConf))
             {
                 Serial.print("Failed to write default.");
@@ -103,9 +133,7 @@ namespace configman
     {
         Serial.println("Save config.");
         config = Configuration(newConfig);
-        String configStr = configuration::serializeConfig(
-            newConfig, /*revealSecrets=*/true);
-        return configstore::write(kPathToConfig, configStr.c_str());
+        return persist(newConfig);
     }
 
     bool stageConfig(const char *configStr, String *serialized, String *error,
@@ -134,20 +162,52 @@ namespace configman
 
     bool applyStagedConfig()
     {
+        if (failedApplies > 0 && millis() - lastFailedApply < kApplyRetryMs)
+        {
+            return false;
+        }
         Configuration *pending = exchangeStagedConfig(nullptr);
         if (pending == nullptr)
         {
             return false;
         }
-        config = *pending;
-        String configStr = configuration::serializeConfig(
-            pending, /*revealSecrets=*/true);
-        if (!configstore::write(kPathToConfig, configStr.c_str()))
+        if (!persist(pending))
         {
-            Serial.println("Failed to write config.");
+            ++failedApplies;
+            lastFailedApply = millis();
+            if (failedApplies < kApplyAttempts)
+            {
+                Serial.printf("Config not saved (attempt %d), trying again\n", failedApplies);
+                // Put it back unless a newer one was staged meanwhile.
+                Configuration *newer = exchangeStagedConfig(pending);
+                if (newer != nullptr)
+                {
+                    delete exchangeStagedConfig(newer);
+                }
+                return false;
+            }
+            Serial.println("Config could not be saved; applied until the next restart");
         }
+        failedApplies = 0;
+        config = *pending;
         delete pending;
         return true;
+    }
+
+    bool hasStagedConfig()
+    {
+#ifdef ESP32
+        portENTER_CRITICAL(&stagedConfigLock);
+#elif defined(ESP8266)
+        noInterrupts();
+#endif
+        const bool pending = stagedConfig != nullptr;
+#ifdef ESP32
+        portEXIT_CRITICAL(&stagedConfigLock);
+#elif defined(ESP8266)
+        interrupts();
+#endif
+        return pending;
     }
 
     std::pair<bool, Configuration> deserializeConfig(

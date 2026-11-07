@@ -272,9 +272,8 @@ namespace configuration
                current.Display.Rotation != next.Display.Rotation;
     }
 
-    String serializeConfig(const Configuration *config, bool revealSecrets)
+    JsonDocument toJson(const Configuration *config, bool revealSecrets)
     {
-        Serial.println("Serialize config...");
         JsonDocument doc;
         doc["IsConfigured"] = config->IsConfigured;
         doc["ServerAddress"] = config->ServerAddress;
@@ -349,14 +348,25 @@ namespace configuration
         docLightHigh["Blue"] = config->LightHigh.Blue;
         doc["LightHigh"] = docLightHigh;
 
-        Serial.println("make pretty...");
-        size_t needed = measureJsonPretty(doc) + 1;
-        Serial.printf("Allocate %d memory\n", needed);
+        return doc;
+    }
+
+    String serializeConfig(const Configuration *config, bool revealSecrets)
+    {
+        const JsonDocument doc = toJson(config, revealSecrets);
+        if (doc.overflowed())
+        {
+            Serial.println("Serialize config: out of memory");
+            return String();
+        }
+        const size_t needed = measureJsonPretty(doc) + 1;
         char *buffer = static_cast<char *>(malloc(needed));
         if (!buffer)
         {
-            Serial.printf("Can't allocate so much memory (%d)", needed);
-            return String("{}");
+            // Empty, not "{}": a caller that stored "{}" would reset the
+            // device to defaults on the next boot.
+            Serial.printf("Serialize config: cannot allocate %u bytes\n", static_cast<unsigned>(needed));
+            return String();
         }
         serializeJsonPretty(doc, buffer, needed);
         String result(buffer);

@@ -11,6 +11,8 @@ namespace configman
 {
     // static const char kPathToConfig = "config.json";
     const char kPathToConfig[] = "/config.json";
+    // Where an unreadable config.json is kept before defaults replace it.
+    const char kPathToBadConfig[] = "/config.bad.json";
     using configuration::AlarmWeekday;
     using configuration::Configuration;
     using configuration::Light;
@@ -41,9 +43,16 @@ namespace configman
     // restart to take effect, so the client is told rather than guessing.
     bool stageConfig(const char *configStr, String *serialized = nullptr,
                      String *error = nullptr, bool *restartRequired = nullptr);
-    // Apply + persist a staged config. Must only be called from loop().
-    // Returns true if a staged config was applied.
+    // Persist + apply a staged config. Must only be called from loop().
+    // Returns true if a staged config was applied. If the file cannot be
+    // written (out of memory, flash error) the config stays staged and is
+    // tried again after kApplyRetryMs, up to kApplyAttempts times; after
+    // that it is applied without being saved, so it lasts until a restart.
     bool applyStagedConfig();
+    // True while a config waits to be saved; a restart should wait for it.
+    bool hasStagedConfig();
+    constexpr unsigned long kApplyRetryMs = 500;
+    constexpr int kApplyAttempts = 10;
 
     // Lenient by default: used for the device's own stored configuration.
     std::pair<bool, Configuration> deserializeConfig(

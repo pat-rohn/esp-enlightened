@@ -82,6 +82,12 @@ void test_protocol_log_vectors();
 void test_series_keeps_readings_in_order();
 void test_series_skips_readings_without_a_timestamp();
 void test_full_series_drops_the_oldest_reading();
+void test_saving_replaces_the_stored_config_and_leaves_no_temp_file();
+void test_a_write_cut_short_keeps_the_stored_config();
+void test_a_failed_rename_keeps_the_stored_config();
+void test_a_staged_config_that_cannot_be_saved_stays_staged_and_is_retried();
+void test_a_config_that_never_saves_is_applied_until_restart_without_touching_the_file();
+void test_an_unreadable_stored_config_is_kept_before_defaults_replace_it();
 
 namespace
 {
@@ -241,5 +247,11 @@ int main()
   RUN_TEST(test_series_keeps_readings_in_order);
   RUN_TEST(test_series_skips_readings_without_a_timestamp);
   RUN_TEST(test_full_series_drops_the_oldest_reading);
+  RUN_TEST(test_saving_replaces_the_stored_config_and_leaves_no_temp_file);
+  RUN_TEST(test_a_write_cut_short_keeps_the_stored_config);
+  RUN_TEST(test_a_failed_rename_keeps_the_stored_config);
+  RUN_TEST(test_a_staged_config_that_cannot_be_saved_stays_staged_and_is_retried);
+  RUN_TEST(test_a_config_that_never_saves_is_applied_until_restart_without_touching_the_file);
+  RUN_TEST(test_an_unreadable_stored_config_is_kept_before_defaults_replace_it);
   return UNITY_END();
 }

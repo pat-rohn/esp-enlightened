@@ -55,21 +55,45 @@ namespace configstore
         return fileContent;
     }
 
-    bool write(const char *path, const char *message)
+    bool writeJson(const char *path, const JsonDocument &doc)
     {
         Serial.printf("Writing file: %s\r\n", path);
-        File file = LittleFS.open(path, "w");
+        const String tmpPath = String(path) + ".tmp";
+        const size_t expected = measureJsonPretty(doc);
+        if (expected == 0)
+        {
+            Serial.println("- nothing to write");
+            return false;
+        }
+        File file = LittleFS.open(tmpPath.c_str(), "w");
         if (!file)
         {
             Serial.println("- failed to open file for writing");
             return false;
         }
-        if (!file.print(message))
+        const size_t written = serializeJsonPretty(doc, file);
+        file.close();
+        if (written != expected)
         {
-            Serial.println("- write failed");
+            Serial.printf("- write failed (%u of %u bytes)\n", static_cast<unsigned>(written),
+                          static_cast<unsigned>(expected));
+            LittleFS.remove(tmpPath.c_str());
+            return false;
+        }
+        // LittleFS replaces the target in one step, so a reset during the
+        // save leaves either the old or the new file, never a cut one.
+        if (!LittleFS.rename(tmpPath.c_str(), path))
+        {
+            Serial.println("- rename failed");
+            LittleFS.remove(tmpPath.c_str());
             return false;
         }
         Serial.println("- file written");
         return true;
+    }
+
+    bool rename(const char *from, const char *to)
+    {
+        return LittleFS.rename(from, to);
     }
 }
