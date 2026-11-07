@@ -15,16 +15,17 @@ bool ledState = false;
 #ifdef ESP8266
 #include <ESP8266WiFi.h>
 
-uint8_t kLEDON = 0x0;
-uint8_t kLEDOFF = 0x1;
+// The built-in LED is active low on the D1 mini.
+constexpr uint8_t kLEDON = 0x0;
+constexpr uint8_t kLEDOFF = 0x1;
 
 #endif /* ESP8266 */
 
 #ifdef ESP32
 #include "WiFi.h"
 
-uint8_t kLEDON = 0x1;
-uint8_t kLEDOFF = 0x0;
+constexpr uint8_t kLEDON = 0x1;
+constexpr uint8_t kLEDOFF = 0x0;
 
 #endif /* ESP32 */
 
@@ -217,11 +218,22 @@ void registerDevice()
   deviceRegistered = timeSeries->initDevice(deviceDesc);
 }
 
+// Registers the device if that has not worked yet, then reports health.
+// Runs every healthReportIntervalMs and whenever WiFi comes up.
+void healthTick()
+{
+  if (!deviceRegistered)
+  {
+    registerDevice();
+  }
+  reportDeviceHealth();
+  lastHealthReport = millis();
+}
+
 // What needs the network: OTA, device registration, the first health
 // report. Runs when WiFi comes up, at boot or later.
 void startNetworkServices()
 {
-  logger->m_IsOnline = true;
   if (!networkServicesStarted)
   {
     networkServicesStarted = true;
@@ -235,12 +247,7 @@ void startNetworkServices()
     displayService->setStatusText(wifiLink.ip().toString());
   }
 #endif
-  if (!deviceRegistered)
-  {
-    registerDevice();
-  }
-  reportDeviceHealth();
-  lastHealthReport = millis();
+  healthTick();
 }
 
 void startLedControl()
@@ -282,16 +289,17 @@ void configureDevice()
 #if HAS_LAMP
     mqtt_events::setup(mqtt->client(), configman::getConfig().MQTTTopic);
 #endif
-    if (configman::getConfig().UseMQTT)
+    const auto &config = configman::getConfig();
+    if (config.UseMQTT)
     {
-      timeSeries = make_unique<ts_mqtt::CTimeseriesMQTT>(configman::getConfig().MQTTTopic, configman::getConfig().ServerAddress, timeHelper.get(), mqtt->client(), configman::getConfig().SensorID);
-      timeSeries->setIngestToken(configman::getConfig().IngestToken);
+      timeSeries = make_unique<ts_mqtt::CTimeseriesMQTT>(config.MQTTTopic, config.ServerAddress, timeHelper.get(),
+                                                         mqtt->client(), config.SensorID);
     }
     else
     {
-      timeSeries = make_unique<ts_http::CTimeseriesHttp>(configman::getConfig().ServerAddress, timeHelper.get());
-      timeSeries->setIngestToken(configman::getConfig().IngestToken);
+      timeSeries = make_unique<ts_http::CTimeseriesHttp>(config.ServerAddress, timeHelper.get());
     }
+    timeSeries->setIngestToken(config.IngestToken);
   }
 
   ledStrip = make_unique<LedStrip>(configman::getConfig().LEDPin, configman::getConfig().NumberOfLEDs);
@@ -361,13 +369,12 @@ void configureDevice()
 
 String getDeepSleepWakeMessage(unsigned long deepSleepSeconds)
 {
-  time_t now = time(nullptr);
-  if (now < 1651000000)
+  if (!timeHelper->isTimeSet())
   {
     return "Going to sleep";
   }
 
-  time_t wakeTime = now + deepSleepSeconds;
+  time_t wakeTime = time(nullptr) + deepSleepSeconds;
   struct tm wakeTimeInfo;
   localtime_r(&wakeTime, &wakeTimeInfo);
 
@@ -375,6 +382,22 @@ String getDeepSleepWakeMessage(unsigned long deepSleepSeconds)
   strftime(wakeTimeBuffer, sizeof(wakeTimeBuffer), "Going to sleep until %Y-%m-%d %H:%M:%S %Z", &wakeTimeInfo);
   return String(wakeTimeBuffer);
 }
+
+#ifdef ESP32
+// After a reading went out: says when it wakes up, closes MQTT and WiFi
+// and sleeps for DeepSleepTime seconds (the timer is armed in setup()).
+void goToDeepSleep()
+{
+  const int seconds = configman::getConfig().DeepSleepTime;
+  const String sleepMessage = getDeepSleepWakeMessage(seconds);
+  Serial.printf("%s (%d seconds)\n", sleepMessage.c_str(), seconds);
+  logger->logMessage(sleepMessage + " (" + String(seconds) + " seconds)");
+  mqtt->stop();
+  wifiLink.shutdown();
+  Serial.flush();
+  esp_deep_sleep_start();
+}
+#endif
 
 bool measureAndSendSensorData()
 {
@@ -454,8 +477,6 @@ void setup()
   logger = make_unique<logging::CLogger>(configman::getConfig().ServerAddress, configman::getConfig().SensorID);
   logger->setIngestToken(configman::getConfig().IngestToken);
 
-  logger->m_IsOnline = !configman::getConfig().IsOfflineMode;
-
   pinMode(LED_BUILTIN, OUTPUT);
 
   if (!configman::getConfig().IsOfflineMode)
@@ -487,7 +508,6 @@ void setup()
   hasSensors = true;
 #endif
 
-  const String desc = deviceDescription();
   if (hasSensors)
   {
     // MeasureInterval is in seconds: back-date by a whole interval so the
@@ -535,7 +555,7 @@ void setup()
   initMsg += " - IP: " + wifiLink.ip().toString();
   if (hasSensors)
   {
-    initMsg += " - Descr: " + desc;
+    initMsg += " - Sensors: " + sensor::getDescription();
   }
   logger->logMessage(initMsg, logging::Level::Info);
 #ifdef ESP32
@@ -564,16 +584,8 @@ void handleMQTT()
   {
     std::array<uint8_t, 3> c = mqtt_events::getRGB();
     ledStrip->setColor(c[0], c[1], c[2]);
-    if (mqtt_events::getIsOn())
-    {
-      ledStrip->m_Owner = LedStrip::LEDOwner::mqtt;
-      ledStrip->m_LEDMode = LedStrip::LEDModes::on;
-    }
-    else
-    {
-      ledStrip->m_Owner = LedStrip::LEDOwner::mqtt;
-      ledStrip->m_LEDMode = LedStrip::LEDModes::off;
-    }
+    ledStrip->m_Owner = LedStrip::LEDOwner::mqtt;
+    ledStrip->m_LEDMode = mqtt_events::getIsOn() ? LedStrip::LEDModes::on : LedStrip::LEDModes::off;
     ledStrip->m_Factor = mqtt_events::getBrightness() / 100.0;
     ledStrip->applyModeAndColor();
     mqtt_events::sendStateTopic(c, ledStrip->m_LEDMode == LedStrip::LEDModes::on, ledStrip->m_Factor);
@@ -711,18 +723,18 @@ void loop()
       startNetworkServices();
     }
     logger->m_IsOnline = wifiLink.connected();
-    // connect() is true only for a new connection, and waits between
-    // failed attempts, so an absent broker costs nothing here.
-    if (wifiLink.connected() && mqtt->connect())
+    if (logger->m_IsOnline)
     {
+      // connect() is true only for a new connection, and waits between
+      // failed attempts, so an absent broker costs nothing here.
+      if (mqtt->connect())
+      {
 #if HAS_LAMP
-      mqtt_events::subscribe();
+        mqtt_events::subscribe();
 #endif
-    }
-    // Measuring and the LEDs go on without a clock; only the upload waits
-    // for it (see measureAndSendSensorData()).
-    if (wifiLink.connected())
-    {
+      }
+      // Measuring and the LEDs go on without a clock; only the upload
+      // waits for it (see measureAndSendSensorData()).
       timeHelper->startSync();
     }
     static bool timeSetLogged = false;
@@ -735,36 +747,17 @@ void loop()
 
   if (millis() - lastHealthReport >= healthReportIntervalMs)
   {
-    if (!deviceRegistered)
-    {
-      registerDevice();
-    }
-    reportDeviceHealth();
-    lastHealthReport = millis();
+    healthTick();
   }
 
-  if (hasSensors)
+  if (hasSensors && measureAndSendSensorData())
   {
-    if (measureAndSendSensorData())
-    {
 #ifdef ESP32
-      if (configman::getConfig().DeepSleepTime > 0)
-      {
-        String sleepMessage = getDeepSleepWakeMessage(configman::getConfig().DeepSleepTime);
-        Serial.printf("%s (%d seconds)\n",
-                      sleepMessage.c_str(),
-                      configman::getConfig().DeepSleepTime);
-        if (logger != nullptr)
-        {
-          logger->logMessage(sleepMessage + " (" + String(configman::getConfig().DeepSleepTime) + " seconds)");
-        }
-        mqtt->stop();
-        wifiLink.shutdown();
-        Serial.flush();
-        esp_deep_sleep_start();
-      }
-#endif
+    if (configman::getConfig().DeepSleepTime > 0)
+    {
+      goToDeepSleep();
     }
+#endif
   }
 
   // The sunrise owns the strip while the schedule is armed, and also while a
