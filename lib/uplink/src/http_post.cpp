@@ -34,7 +34,8 @@ namespace uplink
             }
             return false;
         }
-        if (!backoff.ready(millis()))
+        // No WiFi is not the server's fault: no request, no backoff.
+        if (WiFi.status() != WL_CONNECTED || !backoff.ready(millis()))
         {
             return false;
         }
