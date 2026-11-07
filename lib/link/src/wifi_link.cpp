@@ -18,6 +18,28 @@ namespace wifi_link
         // The ESP32 core refuses an AP netmask wider than /24 and softAPConfig()
         // fails, which restarts the device in a loop.
         const IPAddress kApSubnet(255, 255, 255, 0);
+        constexpr unsigned long kConnectWaitMs = 30000;
+
+        const char *statusName(wl_status_t status)
+        {
+            switch (status)
+            {
+            case WL_CONNECTED:
+                return "connected";
+            case WL_NO_SSID_AVAIL:
+                return "network not found";
+            case WL_CONNECT_FAILED:
+                return "connection failed";
+            case WL_CONNECTION_LOST:
+                return "connection lost";
+            case WL_DISCONNECTED:
+                return "not connected";
+            case WL_IDLE_STATUS:
+                return "idle";
+            default:
+                return "unknown";
+            }
+        }
     }
 
     bool CWifiLink::connect(const String &ssid, const String &password, const String &hostname,
@@ -29,6 +51,10 @@ namespace wifi_link
             return false;
         }
         Serial.printf("Try connecting to: %s\n", ssid.c_str());
+        m_Ssid = ssid;
+        m_Password = password;
+        m_Hostname = hostname;
+        m_PowerSave = powerSave;
 
 #ifdef ESP8266
         WiFi.hostname(hostname);
@@ -45,7 +71,7 @@ namespace wifi_link
         {
             if (millis() - nextWifiLoopTime >= 1000)
             {
-                Serial.printf("Waiting for connection: %s\n", ssid.c_str());
+                Serial.printf("Waiting for connection: %s (%s)\n", ssid.c_str(), statusName(WiFi.status()));
                 nextWifiLoopTime = millis();
                 if (whileWaiting)
                 {
@@ -53,26 +79,77 @@ namespace wifi_link
                 }
                 delay(500);
             }
-            if (millis() - startTime >= 30000)
+            if (millis() - startTime >= kConnectWaitMs)
             {
-                ESP.restart();
+                Serial.printf("WiFi: %s after %lu s, running without WiFi and retrying\n",
+                              statusName(WiFi.status()), kConnectWaitMs / 1000);
+                m_Retry.fail(millis());
+                return false;
             }
             delay(100);
         }
+        onConnected();
+        return true;
+    }
+
+    void CWifiLink::onConnected()
+    {
+        m_Up = true;
+        m_Retry.succeed();
         Serial.print("\nConnected to WiFi network with IP Address: ");
         Serial.println(WiFi.localIP());
-        startMdns(hostname);
+        if (!m_MdnsStarted)
+        {
+            startMdns(m_Hostname);
+        }
         WiFi.setAutoReconnect(true);
         WiFi.persistent(true);
 #ifdef ESP32
-        if (powerSave)
+        if (m_PowerSave)
         {
             esp_wifi_set_ps(WIFI_PS_MIN_MODEM);
         }
-#else
-        (void)powerSave;
 #endif
-        return true;
+    }
+
+    bool CWifiLink::poll()
+    {
+        if (m_AccessPoint || m_Ssid.isEmpty())
+        {
+            return false;
+        }
+        if (WiFi.status() == WL_CONNECTED)
+        {
+            if (m_Up)
+            {
+                return false;
+            }
+            onConnected();
+            return true;
+        }
+        if (m_Up)
+        {
+            m_Up = false;
+            Serial.printf("WiFi: %s\n", statusName(WiFi.status()));
+            // Let the stack's own auto-reconnect try first.
+            m_Retry.fail(millis());
+            return false;
+        }
+        if (!m_Retry.ready(millis()))
+        {
+            return false;
+        }
+        // WiFi.begin() returns at once; the result shows on a later poll().
+        WiFi.begin(m_Ssid.c_str(), m_Password.c_str());
+        m_Retry.fail(millis());
+        Serial.printf("WiFi: %s, trying %s again (next in %lu s)\n", statusName(WiFi.status()), m_Ssid.c_str(),
+                      static_cast<unsigned long>(m_Retry.delayMs() / 1000));
+        return false;
+    }
+
+    bool CWifiLink::connected() const
+    {
+        return !m_AccessPoint && WiFi.status() == WL_CONNECTED;
     }
 
     void CWifiLink::openAccessPoint(const String &name, const String &password)
@@ -137,11 +214,6 @@ namespace wifi_link
             MDNS.update();
         }
 #endif
-    }
-
-    bool CWifiLink::lost() const
-    {
-        return !m_AccessPoint && WiFi.status() != WL_CONNECTED;
     }
 
     void CWifiLink::shutdown()

@@ -105,6 +105,9 @@ int valueCounter = 0;
 String bootID;
 unsigned long lastHealthReport = 0;
 constexpr unsigned long healthReportIntervalMs = 60000;
+// Set once go-iotedge accepted /init-device; retried with the health report.
+bool deviceRegistered = false;
+bool networkServicesStarted = false;
 
 void reportDeviceHealth()
 {
@@ -145,6 +148,68 @@ bool connectWifi()
     digitalWrite(LED_BUILTIN, kLEDOFF);
   }
   return connected;
+}
+
+// "ESP32;fw:...;ip:...[;sensors]" for /init-device and the setup log line.
+String deviceDescription()
+{
+  String desc = "";
+#ifdef ESP8266
+  desc += "ESP8266;";
+#endif
+#ifdef ESP32
+  desc += "ESP32;";
+#endif
+  desc += "fw:" + getFirmwareVersion();
+  desc += ";ip:" + wifiLink.ip().toString();
+  if (hasSensors)
+  {
+    desc += ";" + sensor::getDescription();
+  }
+  return desc;
+}
+
+// Tells go-iotedge about the device. Needs WiFi; a failure is retried with
+// the next health report.
+void registerDevice()
+{
+  if (!configman::getConfig().IsConfigured || timeSeries == nullptr || !wifiLink.connected())
+  {
+    return;
+  }
+  Serial.println("Device Information:");
+  timeseries::DeviceDesc deviceDesc(configman::getConfig().SensorID, deviceDescription());
+  if (hasSensors)
+  {
+    deviceDesc.Sensors = sensor::getSensorNames();
+  }
+  deviceRegistered = timeSeries->initDevice(deviceDesc);
+}
+
+// What needs the network: OTA, device registration, the first health
+// report. Runs when WiFi comes up, at boot or later.
+void startNetworkServices()
+{
+  logger->m_IsOnline = true;
+  if (!networkServicesStarted)
+  {
+    networkServicesStarted = true;
+#if HAS_OTA
+    ota_update::begin(configman::getConfig());
+#endif
+  }
+#if ENABLE_DISPLAY
+  if (displayService != nullptr)
+  {
+    displayService->setStatusText(wifiLink.ip().toString());
+  }
+#endif
+  if (!deviceRegistered)
+  {
+    registerDevice();
+  }
+  reportDeviceHealth();
+  lastHealthReport = millis();
 }
 
 void startLedControl()
@@ -401,15 +466,12 @@ void setup()
 
   if (!configman::getConfig().IsOfflineMode)
   {
-    while (!connectWifi())
+    // A configured device without WiFi carries on (sensors, LEDs, display)
+    // and the loop keeps retrying; only an unconfigured one opens the AP.
+    if (!connectWifi() && !configman::getConfig().IsConfigured)
     {
-      if (!configman::getConfig().IsConfigured)
-      {
-        wifiLink.openAccessPoint(configman::getConfig().WiFiName, configman::getConfig().WiFiPassword);
-        Serial.println("Created access point");
-        break;
-      }
-      Serial.println("Failed to connect to WiFi. Retry..");
+      wifiLink.openAccessPoint(configman::getConfig().WiFiName, configman::getConfig().WiFiPassword);
+      Serial.println("Created access point");
     }
   }
   else
@@ -418,12 +480,6 @@ void setup()
   }
 
   configureDevice();
-  if (!wifiLink.isAccessPoint() && !configman::getConfig().IsOfflineMode)
-  {
-#if HAS_OTA
-    ota_update::begin(configman::getConfig());
-#endif
-  }
   startLedControl();
 
   if (configman::getConfig().FindSensors &&
@@ -440,36 +496,15 @@ void setup()
   hasSensors = true;
 #endif
 
-  String desc = "";
-#ifdef ESP8266
-  desc += "ESP8266;";
-#endif
-#ifdef ESP32
-  desc += "ESP32;";
-#endif
-  desc += "fw:" + getFirmwareVersion();
-  desc += ";ip:" + wifiLink.ip().toString();
-
+  const String desc = deviceDescription();
   if (hasSensors)
   {
-    desc += ";" + sensor::getDescription();
     lastUpdate = millis() - configman::getConfig().MeasureInterval;
   }
 
-  if (configman::getConfig().IsConfigured)
+  if (wifiLink.connected())
   {
-    Serial.println("Device Information:");
-    timeseries::DeviceDesc deviceDesc(configman::getConfig().SensorID, desc);
-    if (hasSensors)
-    {
-      deviceDesc.Sensors = sensor::getSensorNames();
-    }
-    if (timeSeries != nullptr)
-    {
-      timeSeries->initDevice(deviceDesc);
-      reportDeviceHealth();
-      lastHealthReport = millis();
-    }
+    startNetworkServices();
   }
 
   webPage->beginServer();
@@ -681,17 +716,16 @@ void loop()
 
   if (!wifiLink.isAccessPoint() && !configman::getConfig().IsOfflineMode)
   {
-    if (wifiLink.lost())
+    // Without WiFi the rest of the loop runs on; poll() retries in the
+    // background and is true once per new connection.
+    if (wifiLink.poll())
     {
-      if (!connectWifi())
-      {
-        Serial.println("No WiFi Connection");
-        return;
-      }
+      startNetworkServices();
     }
+    logger->m_IsOnline = wifiLink.connected();
     // connect() is true only for a new connection, and waits between
     // failed attempts, so an absent broker costs nothing here.
-    if (mqtt->connect())
+    if (wifiLink.connected() && mqtt->connect())
     {
 #if HAS_LAMP
       mqtt_events::subscribe();
@@ -699,7 +733,10 @@ void loop()
     }
     // Measuring and the LEDs go on without a clock; only the upload waits
     // for it (see measureAndSendSensorData()).
-    timeHelper->startSync();
+    if (wifiLink.connected())
+    {
+      timeHelper->startSync();
+    }
     static bool timeSetLogged = false;
     if (!timeSetLogged && timeHelper->isTimeSet())
     {
@@ -710,6 +747,10 @@ void loop()
 
   if (millis() - lastHealthReport >= healthReportIntervalMs)
   {
+    if (!deviceRegistered)
+    {
+      registerDevice();
+    }
     reportDeviceHealth();
     lastHealthReport = millis();
   }

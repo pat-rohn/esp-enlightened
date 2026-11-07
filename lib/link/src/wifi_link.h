@@ -4,6 +4,8 @@
 #include <Arduino.h>
 #include <functional>
 
+#include "domain/retry_backoff.h"
+
 #ifdef ESP8266
 #include <ESP8266WiFi.h>
 #endif
@@ -28,17 +30,21 @@ namespace wifi_link
     class CWifiLink
     {
     public:
-        // Connects in station mode. Restarts the device after 30 s without a
-        // connection, as the firmware always has. `whileWaiting` runs about
-        // once a second (the caller blinks the LED). False when no SSID is set.
+        // Connects in station mode and waits up to 30 s. `whileWaiting` runs
+        // about once a second (the caller blinks the LED). False when no SSID
+        // is set or the network did not answer in time; poll() then keeps
+        // trying, so the device runs on without WiFi instead of restarting.
         bool connect(const String &ssid, const String &password, const String &hostname,
                      bool powerSave, std::function<void()> whileWaiting);
+        // Call from loop(). Retries the station connection in the background
+        // (10 s doubling to 2 min) and logs the WiFi status. True once for each
+        // new connection, so the caller can start what needs the network.
+        bool poll();
+        bool connected() const;
         // Opens the setup access point at 192.168.4.1. Restarts on failure.
         void openAccessPoint(const String &name, const String &password);
         // Call from loop(); pumps the ESP8266 mDNS responder.
         void loop();
-        // Station connection lost (never true in access-point mode).
-        bool lost() const;
         void shutdown();
 
         bool isAccessPoint() const { return m_AccessPoint; }
@@ -48,10 +54,17 @@ namespace wifi_link
 
     private:
         void startMdns(const String &hostname);
+        void onConnected();
 
         bool m_AccessPoint = false;
         bool m_MdnsStarted = false;
+        bool m_Up = false;
+        bool m_PowerSave = false;
         String m_ApName;
+        String m_Ssid;
+        String m_Password;
+        String m_Hostname;
+        timing::RetryBackoff m_Retry{10000, 120000};
     };
 }
 
