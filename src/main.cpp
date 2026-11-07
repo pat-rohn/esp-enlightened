@@ -14,7 +14,6 @@ bool ledState = false;
 
 #ifdef ESP8266
 #include <ESP8266WiFi.h>
-#include <ESP8266HTTPClient.h>
 
 uint8_t kLEDON = 0x0;
 uint8_t kLEDOFF = 0x1;
@@ -23,7 +22,6 @@ uint8_t kLEDOFF = 0x1;
 
 #ifdef ESP32
 #include "WiFi.h"
-#include <HTTPClient.h>
 
 uint8_t kLEDON = 0x1;
 uint8_t kLEDOFF = 0x0;
@@ -114,7 +112,8 @@ bool networkServicesStarted = false;
 
 void reportDeviceHealth()
 {
-  if (timeSeries == nullptr || configman::getConfig().IsOfflineMode)
+  // No uplink in offline mode, so this covers it too.
+  if (timeSeries == nullptr)
   {
     return;
   }
@@ -264,21 +263,8 @@ void startLedControl()
 
 void configureDevice()
 {
+  // Runs once, from setup(); everything below is still empty.
   Serial.println("configureDevice");
-  // Routes retain non-owning service pointers, so destroy the server before
-  // replacing the services it references.
-  webPage.reset();
-  timeSeries.reset();
-#if ENABLE_DISPLAY
-  // Holds the sunrise alarm, so it goes first.
-  displayService.reset();
-#endif
-#if HAS_LAMP
-  sunriseAlarm.reset();
-  ledService.reset();
-#endif
-  ledStrip.reset();
-  mqtt.reset();
   {
     const auto &config = configman::getConfig();
     uplink::CMqttSession::Settings settings;
@@ -412,9 +398,6 @@ bool measureAndSendSensorData()
     ledState = !ledState;
   }
 
-  std::vector<String> valueNames;
-  std::vector<float> tsValues;
-  std::map<String, sensor::SensorData>::iterator it;
   if (values.empty())
   {
     Serial.println("No Values");
@@ -430,13 +413,15 @@ bool measureAndSendSensorData()
   {
     return false;
   }
-  for (it = values.begin(); it != values.end(); it++)
+  if (timeSeries != nullptr)
   {
-    if (it->second.isValid && timeSeries != nullptr)
+    for (const auto &entry : values)
     {
-      String name = configman::getConfig().SensorID;
-      String valueName = name + it->second.name;
-      timeSeries->newValue(valueName, it->second.value);
+      const sensor::SensorData &reading = entry.second;
+      if (reading.isValid)
+      {
+        timeSeries->newValue(configman::getConfig().SensorID + reading.name, reading.value);
+      }
     }
   }
 
@@ -465,30 +450,7 @@ void setup()
 #endif
   bootID += "-" + String(random(0x7fffffff), HEX);
   configman::begin();
-
-  if (false)
-  {
-    Serial.println("Overwrite config to reconfigure (Reset)");
-    auto config = configman::Configuration();
-    configman::saveConfig(&config);
-    delay(200);
-  }
-  else if (false)
-  {
-    Serial.println("reset WiFi");
-    auto config = configman::readConfig();
-    config.WiFiName = String("Enlightened");
-    config.WiFiPassword = String("enlighten-me");
-    config.IsOfflineMode = false; // if true it creates access-point
-    // config.IsConfigured = false;
-    config.ShowWebpage = true;
-    configman::saveConfig(&config);
-    delay(200);
-  }
-  else
-  {
-    configman::readConfig();
-  }
+  configman::readConfig();
   logger = make_unique<logging::CLogger>(configman::getConfig().ServerAddress, configman::getConfig().SensorID);
   logger->setIngestToken(configman::getConfig().IngestToken);
 
