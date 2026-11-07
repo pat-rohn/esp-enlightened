@@ -179,8 +179,12 @@ All three skip when `../enlightened-protocol` is missing, so CI and other
 checkouts keep passing. A renamed field in a vector fails the firmware and
 go-iotedge tests; a renamed config key fails the app check (verified).
 
-Open for S3.7: publishing the protocol repo (GitHub) and fetching a pinned
-version in esp-enlightened's CI. Until then CI skips the vector tests.
+S3.7 (2026-11-07): `../enlightened-protocol` tagged `v1.0.0` (`5beae26`);
+the firmware CI checks it out at that tag and sets `ENLIGHTENED_PROTOCOL_DIR`,
+and with the variable set missing vectors fail instead of being ignored
+(`9cf4233`). Still to do by hand: create `pat-rohn/enlightened-protocol` on
+GitHub (public, like the other three) and push `main` and the tag. Until
+then the firmware CI fails on the checkout step.
 
 ## Rules for all phases
 
@@ -558,8 +562,9 @@ SweetHome4 (192.168.1.91, its WiFi `chropfmatt-u` out of range), on USB with
 `669fe57`: normal WiFi path, clock at 6 s, loop fine, a second OTA works.
 Later on `chropfmatt-u` (RSSI -93): joins at boot after 9 s; the first MQTT
 attempt fails on DNS (7 s), the 5 s backoff retries and connects; init-device,
-health, log and MQTT values all reach the server. init-device after a late
-connect is still not tested on a device. Note: the
+health, log and MQTT values all reach the server. Late connect, tested on
+`e3a9a73`: the weak signal missed the 30 s boot window, `poll()` connected
+at 42.7 s, and init-device went out with the right IP. Note: the
 ESP32 reports "connection failed" for a network that is out of range too.
 
 Flash after S4.5: Feather 1,269,501, S3 1,221,321, D1 mini 501,544. The local
@@ -613,9 +618,9 @@ go-iotedge check (2026-11-07, dashboard API, read-only):
 - D1 mini (`SweetHome3`) on `e1076a6`, flashed over USB (ESP8266 has no
   OTA since S2.7): WiFi at 4.6 s, clock at 14 s, one "No sensors found"
   warning, then at 60 s "Sensors found: ...MHZ19(04.43)" (sensor plugged
-  in while running), so the late-sensor path works. The description
-  still reads "No Sensors;No Sensors;MHZ19(04.43);" (older quirk in
-  `sensor::getDescription()`). This CH340 board needs the FLASH button for
+  in while running), so the late-sensor path works. The description read
+  "No Sensors;No Sensors;MHZ19(04.43);": each failed search appended to it.
+  Fixed in `e3a9a73`, which also stops the search re-reading config.json. This CH340 board needs the FLASH button for
   serial uploads only sometimes.
 - Readings: the local measurements table has nothing from the last 24 h
   for any device, SweetHome1 on old firmware included. MQTT readings go to
@@ -640,8 +645,17 @@ S4 acceptance, on a D1 mini and on DisplayTest:
       D1 mini keeps the stored config. In `esp-multi` (2026-11-07) that save
       followed by a restart left the D1 mini with factory defaults; the
       serial log showed `config.json` written about 20 times and a cut-off
-      line ending in "…mory". The cause is not known yet. Find it before
-      S4 is done.
+      line ending in "…mory".
+      Cause: `serializeConfig()` returned `"{}"` when it could not allocate
+      its ~2 KB buffer ("Can't allocate so much memory", no newline), and
+      that was saved; the next boot read it as all defaults. Fixed in
+      `7a642ab`: the document is written straight to `config.json.tmp`,
+      checked and renamed over `config.json`; a failed save stays staged
+      and is retried (10 x 0.5 s), a restart waits for it; an unreadable
+      file is kept as `config.bad.json`; six host tests with a failing
+      in-memory LittleFS. Device test on the D1 mini pending
+      (`/tmp/s4probe/savetest.py`: 30 saves under load, 5 save+restart
+      cycles).
 
 ## Out of scope here
 
