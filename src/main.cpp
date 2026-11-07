@@ -33,6 +33,7 @@ uint8_t kLEDOFF = 0x0;
 #include "ts_http.h"
 #include "ts_mqtt.h"
 #include "wifi_link.h"
+#include "domain/retry_backoff.h"
 #include "mqtt_session.h"
 
 #include "configman.h"
@@ -95,6 +96,10 @@ RuntimeCommands runtimeCommands;
 std::unique_ptr<uplink::CMqttSession> mqtt;
 
 bool hasSensors = false;
+// A failed sensor search blocks for seconds (the SCD4x probe), so retries
+// are spaced out, and the server hears about it once, not every time.
+timing::RetryBackoff sensorRetry(10000, 300000);
+bool noSensorsReported = false;
 
 wifi_link::CWifiLink wifiLink;
 
@@ -148,6 +153,35 @@ bool connectWifi()
     digitalWrite(LED_BUILTIN, kLEDOFF);
   }
   return connected;
+}
+
+// One sensor search. `report` sends the first failure to the server; setup
+// passes false because the device is usually not online yet.
+void findSensors(bool report)
+{
+  hasSensors = sensor::sensorsInit(
+      configman::getConfig().SerialRX, configman::getConfig().SerialTX,
+      configman::getConfig().OneWirePin);
+  if (hasSensors)
+  {
+    sensorRetry.succeed();
+    if (noSensorsReported)
+    {
+      noSensorsReported = false;
+      logger->logMessage("Sensors found: " + sensor::getDescription(), logging::Level::Info);
+      // Register again so the server learns the sensor names.
+      deviceRegistered = false;
+    }
+    return;
+  }
+  sensorRetry.fail(millis());
+  if (report && !noSensorsReported && logger != nullptr)
+  {
+    noSensorsReported = true;
+    logger->logMessage("No sensors found, retrying in the background", logging::Level::Warning);
+  }
+  Serial.printf("No sensors found, next search in %lu s\n",
+                static_cast<unsigned long>(sensorRetry.delayMs() / 1000));
 }
 
 // "ESP32;fw:...;ip:...[;sensors]" for /init-device and the setup log line.
@@ -482,12 +516,9 @@ void setup()
   configureDevice();
   startLedControl();
 
-  if (configman::getConfig().FindSensors &&
-      sensor::sensorsInit(
-          configman::getConfig().SerialRX, configman::getConfig().SerialTX,
-          configman::getConfig().OneWirePin))
+  if (configman::getConfig().FindSensors)
   {
-    hasSensors = true;
+    findSensors(false);
   }
 #if ENABLE_DUMMY_SENSOR
   // The dummy reading is produced inside getValues(), which the loop only
@@ -676,16 +707,9 @@ void loop()
   }
   lastLoopTime = millis();
   nextInterval = loopTime;
-  if (configman::getConfig().FindSensors && !hasSensors)
+  if (configman::getConfig().FindSensors && !hasSensors && sensorRetry.ready(millis()))
   {
-    hasSensors = sensor::sensorsInit(
-        configman::getConfig().SerialRX, configman::getConfig().SerialTX,
-        configman::getConfig().OneWirePin);
-    if (!hasSensors && logger != nullptr)
-    {
-      logger->logMessage("No sensors found", logging::Level::Warning);
-      nextInterval += 10000;
-    }
+    findSensors(true);
   }
   if (!configman::getConfig().IsConfigured)
   {
