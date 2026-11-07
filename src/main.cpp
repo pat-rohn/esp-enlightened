@@ -683,9 +683,10 @@ void loop()
         return;
       }
     }
-    if (mqtt->enabled() && !mqtt->connected())
+    // connect() is true only for a new connection, and waits between
+    // failed attempts, so an absent broker costs nothing here.
+    if (mqtt->connect())
     {
-      mqtt->connect();
 #if HAS_LAMP
       mqtt_events::subscribe();
 #endif

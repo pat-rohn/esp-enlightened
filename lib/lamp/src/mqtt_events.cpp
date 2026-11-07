@@ -94,12 +94,9 @@ namespace mqtt_events
 
     bool poll()
     {
-        if (mqttClient == nullptr)
-        {
-            Serial.println("No mqtt Client");
-            return false;
-        }
-        if (!mqttClient->connected())
+        // No client in offline mode, no connection without a broker: both
+        // are normal, so stay quiet (this runs on every loop pass).
+        if (mqttClient == nullptr || !mqttClient->connected())
         {
             return false;
         }

@@ -20,18 +20,30 @@ namespace uplink
         m_Client.endMessage();
     }
 
-    void CMqttSession::connect()
+    bool CMqttSession::connect()
     {
         if (!m_Settings.enabled || m_Client.connected())
         {
-            return;
+            return false;
+        }
+        const String broker = timeseries::brokerHost(m_Settings.serverAddress);
+        if (broker.length() == 0)
+        {
+            if (!m_NoBrokerLogged)
+            {
+                m_NoBrokerLogged = true;
+                Serial.println("MQTT: no server address set, not connecting");
+            }
+            return false;
+        }
+        if (!m_Backoff.ready(millis()))
+        {
+            return false;
         }
         if (!WiFi.isConnected())
         {
-            Serial.println("MQTT: No WiFi");
-            return;
+            return false;
         }
-        const String broker = timeseries::brokerHost(m_Settings.serverAddress);
 
         Serial.printf("MQTT: Try connecting to %s:%d\n", broker.c_str(), m_Settings.port);
         // Last Will keeps Home Assistant's availability correct after power loss.
@@ -46,18 +58,21 @@ namespace uplink
         }
         if (!m_Client.connect(broker.c_str(), m_Settings.port))
         {
-            Serial.print("MQTT connection failed! Error code = ");
-            Serial.println(m_Client.connectError());
+            m_Backoff.fail(millis());
+            Serial.printf("MQTT connection failed, error %d, next try in %lu s\n", m_Client.connectError(),
+                          static_cast<unsigned long>(m_Backoff.delayMs() / 1000));
             if (m_Logger != nullptr && (m_LastFailLog == 0 || millis() - m_LastFailLog > 300000UL))
             {
                 m_LastFailLog = millis();
                 m_Logger->logMessage("MQTT connection to " + broker + " failed, error " + String(m_Client.connectError()),
                                      logging::Level::Warning);
             }
-            return;
+            return false;
         }
+        m_Backoff.succeed();
         Serial.printf("MQTT: Connected to %s:%d\n", broker.c_str(), m_Settings.port);
         publishAvailability("online");
+        return true;
     }
 
     void CMqttSession::stop()
