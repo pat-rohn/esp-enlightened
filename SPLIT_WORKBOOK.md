@@ -610,6 +610,13 @@ go-iotedge check (2026-11-07, dashboard API, read-only):
   `FindSensors` on and no sensor: one warning in 3+ min, searches at 10,
   26, 47 s, ... Each search still blocks the loop 3.5 to 5.8 s (SCD4x
   probe in the driver); the backoff only makes it rare.
+- D1 mini (`SweetHome3`) on `e1076a6`, flashed over USB (ESP8266 has no
+  OTA since S2.7): WiFi at 4.6 s, clock at 14 s, one "No sensors found"
+  warning, then at 60 s "Sensors found: ...MHZ19(04.43)" (sensor plugged
+  in while running), so the late-sensor path works. The description
+  still reads "No Sensors;No Sensors;MHZ19(04.43);" (older quirk in
+  `sensor::getDescription()`). This CH340 board needs the FLASH button for
+  serial uploads only sometimes.
 - Readings: the local measurements table has nothing from the last 24 h
   for any device, SweetHome1 on old firmware included. MQTT readings go to
   the forward target (`MQTTRedirectAddress`); forwarding is on for this
