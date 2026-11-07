@@ -602,9 +602,10 @@ go-iotedge check (2026-11-07, dashboard API, read-only):
   restart of the new firmware are stored. flamelight's no-server restart
   left no log line, as intended.
 - The D1 mini is `SweetHome3` (192.168.1.136): it did join WiFi later on
-  `cc28042` and was online until it was unplugged (18:22 UTC). It found no
-  sensor and sent "No sensors found" as a warning every 10.5 s (the loop's
-  sensor retry), 100+ entries. Log it once, or throttle it: open item.
+  `cc28042` and was online until it was unplugged (18:22 UTC). Its SCD40
+  was unplugged for flashing, so it sent "No sensors found" as a warning
+  every 10.5 s (the loop's sensor retry), 100+ entries. Any device with a
+  missing sensor does this. Log it once, or throttle it: open item.
 - Readings: the local measurements table has nothing from the last 24 h
   for any device, SweetHome1 on old firmware included. MQTT readings go to
   the forward target (`MQTTRedirectAddress`); forwarding is on for this
