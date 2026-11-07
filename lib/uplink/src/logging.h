@@ -27,9 +27,11 @@ namespace logging
         void setIngestToken(const String &token) { m_IngestToken = token; }
 
     public:
-        bool m_IsOnline;
+        bool m_IsOnline = false;
 
     private:
+        // No server set: log to Serial only.
+        bool m_HasServer;
         String m_ServerAddress;
         String m_DeviceID;
         String m_IngestToken;
