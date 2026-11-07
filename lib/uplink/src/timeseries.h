@@ -7,38 +7,10 @@
 #include <Arduino.h>
 #include "timehelper.h"
 #include "ingest_codec.h"
+#include "timeseries_data.h"
 
 namespace timeseries
 {
-
-    class CTimeseriesData
-    {
-        struct DataPoint
-        {
-            String Timestamp;
-            double Value;
-            DataPoint(String timestamp, const double &value) : Timestamp(timestamp), Value(value)
-            {
-            }
-        };
-
-    public:
-        CTimeseriesData(const String &name)
-        {
-            m_Name = name;
-        };
-
-        void addValue(const double &value, String timestamp)
-        {
-            if (!timestamp.isEmpty())
-            {
-                m_DataSeries.emplace_back(DataPoint(timestamp, value));
-            }
-        }
-
-        std::vector<DataPoint> m_DataSeries;
-        String m_Name;
-    };
 
     using DeviceDesc = ingest::DeviceDesc;
     using DeviceHealth = ingest::DeviceHealth;

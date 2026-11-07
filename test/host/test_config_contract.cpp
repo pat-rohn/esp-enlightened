@@ -79,6 +79,9 @@ void test_protocol_init_device_vectors();
 void test_protocol_health_vectors();
 void test_protocol_upload_vectors();
 void test_protocol_log_vectors();
+void test_series_keeps_readings_in_order();
+void test_series_skips_readings_without_a_timestamp();
+void test_full_series_drops_the_oldest_reading();
 
 namespace
 {
@@ -235,5 +238,8 @@ int main()
   RUN_TEST(test_protocol_health_vectors);
   RUN_TEST(test_protocol_upload_vectors);
   RUN_TEST(test_protocol_log_vectors);
+  RUN_TEST(test_series_keeps_readings_in_order);
+  RUN_TEST(test_series_skips_readings_without_a_timestamp);
+  RUN_TEST(test_full_series_drops_the_oldest_reading);
   return UNITY_END();
 }
