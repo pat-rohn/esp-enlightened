@@ -75,10 +75,14 @@ namespace sensor
     bool sensorsInit(int serialRX, int serialTX, int oneWirePin)
     {
         Serial.println("Sensors init.");
-        configman::Configuration config = configman::readConfig();
+        // The config in RAM, not a fresh read: readConfig() would replace it
+        // with the file and write defaults over an unreadable one.
+        const configman::Configuration &config = configman::getConfig();
 
+        // Every search starts over, or a retry would append to the last one.
         m_SensorTypes.clear();
         m_SensorNames.clear();
+        m_Description = "";
         if (config.DhtPin >= 0)
         {
             if (dhtSensor != nullptr)
@@ -157,7 +161,6 @@ namespace sensor
         {
             // MyWire.begin(32, 33);
             Serial.println("Change Wire since nothing found.");
-            m_Description = m_Description + "No Sensors;";
             return false;
         }
         return true;
