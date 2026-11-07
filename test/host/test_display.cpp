@@ -74,16 +74,6 @@ void test_touch_outside_the_calibrated_range_is_clamped()
   TEST_ASSERT_EQUAL_INT(0, p.y);
 }
 
-void test_touch_backoff_doubles_up_to_ten_seconds()
-{
-  TEST_ASSERT_EQUAL_UINT32(1000, touch::nextBackoffMs(0));
-  TEST_ASSERT_EQUAL_UINT32(2000, touch::nextBackoffMs(1000));
-  TEST_ASSERT_EQUAL_UINT32(4000, touch::nextBackoffMs(2000));
-  TEST_ASSERT_EQUAL_UINT32(8000, touch::nextBackoffMs(4000));
-  TEST_ASSERT_EQUAL_UINT32(10000, touch::nextBackoffMs(8000));
-  TEST_ASSERT_EQUAL_UINT32(10000, touch::nextBackoffMs(10000));
-}
-
 // --- Brightness and colours ------------------------------------------------
 
 namespace

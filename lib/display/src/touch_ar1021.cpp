@@ -19,8 +19,7 @@ namespace display
                                                  m_LongPressSent(false),
                                                  m_PenDownSince(0),
                                                  m_LastPoint{0, 0},
-                                                 m_BackoffMs(0),
-                                                 m_PausedUntil(0),
+                                                 m_Backoff(touch::kMinBackoffMs, touch::kMaxBackoffMs),
                                                  m_FailedReads(0)
     {
     }
@@ -39,7 +38,7 @@ namespace display
     CTouchAr1021::Gesture CTouchAr1021::poll()
     {
         const unsigned long now = millis();
-        if (static_cast<long>(now - m_PausedUntil) < 0)
+        if (!m_Backoff.ready(now))
         {
             return Gesture::None;
         }
@@ -55,13 +54,13 @@ namespace display
         {
             // Bus error, usually a timeout: back off instead of paying for
             // the next one 40 ms later.
-            m_BackoffMs = touch::nextBackoffMs(m_BackoffMs);
-            m_PausedUntil = millis() + m_BackoffMs;
+            m_Backoff.fail(millis());
             ++m_FailedReads;
-            Serial.printf("Touch read failed (%lu so far), pausing %lu ms\n", m_FailedReads, m_BackoffMs);
+            Serial.printf("Touch read failed (%lu so far), pausing %lu ms\n", m_FailedReads,
+                          static_cast<unsigned long>(m_Backoff.delayMs()));
             return Gesture::None;
         }
-        m_BackoffMs = 0;
+        m_Backoff.succeed();
 
         touch::RawTouch raw{};
         if (!touch::decodeReport(bytes, count, raw))
