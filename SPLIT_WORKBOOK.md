@@ -10,6 +10,7 @@ This workbook covers the preparation only:
 - **S1** puts seams (interfaces and injected settings) into the current code.
 - **S2** moves the code into local libraries and firmware apps.
 - **S3** creates `enlightened-protocol`.
+- **S4** makes the controller run without go-iotedge (or any server).
 
 The BLE alarm clock and the LoRaWAN node come later and get their own
 workbooks. They are the reason for the design choices here.
@@ -188,6 +189,8 @@ version in esp-enlightened's CI. Until then CI skips the vector tests.
    bodies to go-iotedge all stay byte-identical. Renames on the wire
    (`wifi_rssi` → `rssi`) are a later, deliberate contract change. The one
    planned exception is the ESP8266 scope cut, which is its own commit (S2.7).
+   S4 (run without go-iotedge) changes behaviour on purpose and is its own
+   phase; it keeps the wire contracts unchanged.
 2. Every commit builds `d1_mini_lite` and `featheresp32` and passes the host
    tests. Small commits: one seam or one library per commit.
 3. Keep the rules from `DESGIN.md` and the display workbook: loop-only bus
@@ -482,6 +485,70 @@ Device firmware gets no new runtime dependency.
 A deliberate one-field change in a vector fails the tests in all three
 consumers. A tag bump in the protocol repo is the only step needed to roll a
 contract change out.
+
+## Phase S4: run without go-iotedge
+
+**Rule: the controller never depends on go-iotedge.** Sensors, the sensor
+LED indication, the lamp, the alarm, the display, the device page and the API
+work the same with no server configured, with a server that is down, and
+with a broker that does not answer. The server only receives data. This is a
+behaviour change, so it is its own phase and not part of S1 to S3.
+
+Found on a D1 mini (`BennyCO2`, SCD40, one WS2812) in `esp-multi` on
+2026-11-07. The same code is in `split`:
+
+| Problem | Effect | Where (`split`) |
+| --- | --- | --- |
+| MQTT on with an empty `ServerAddress`: `connect()` runs on every loop pass with an empty host | About 35 attempts a second; the LED pulse barely moves and the serial log floods | `lib/uplink/src/mqtt_session.cpp` `connect()`, `src/main.cpp` loop |
+| `mqtt_events::subscribe()` runs after every failed connect | "Subscribing to topics" on every pass | `src/main.cpp` loop |
+| Unreachable broker or HTTP server: each attempt blocks for the TCP or HTTP timeout (about 5 s by default) | LED animation, buttons and display freeze for that time, again and again | `mqtt_session.cpp`, `lib/uplink/src/http_post.cpp` |
+| HTTP upload keeps every unsent reading | With no server the buffer grows until the heap runs out (about 27 KB free on the D1 mini) | `lib/uplink/src/timeseries.h` `CTimeseriesData::addValue` |
+| No NTP: the loop `return`s before measuring | No readings, so no CO2 colour on a network without internet; `initTime()` blocks for 5 s on each pass | `src/main.cpp` loop, `lib/core/src/timehelper.cpp` |
+| Logger posts to `http:///api/log` when no server is set | One failing request per log line | `lib/uplink/src/logging.cpp` |
+| `mqtt_events::poll()` prints "No mqtt Client" | Floods the log on every pass in offline mode | `lib/lamp/src/mqtt_events.cpp` |
+
+Steps (one commit each, each builds, host tests pass):
+
+- [ ] S4.1 `RetryBackoff` in `lib/core/src/domain` (doubling delay with a
+      cap, a reset on success, safe across `millis()` rollover), with host
+      tests.
+- [ ] S4.2 MQTT: no connect attempt when the broker host is empty (log it
+      once); back off on a failed connect; subscribe only after a successful
+      connect. `mqtt_events::poll()` stays silent without a client.
+- [ ] S4.3 HTTP: `http_post` does nothing when no server is set, uses a
+      short timeout (about 3 s, connect timeout too on ESP32) and backs off
+      after a transport error. This covers the logger, `initDevice`,
+      health and uploads.
+- [ ] S4.4 Cap the HTTP upload buffer per series and drop the oldest
+      readings.
+- [ ] S4.5 Time sync no longer gates the loop: retry NTP with a backoff,
+      and measure and drive the LEDs without a clock. Readings go to the
+      uplink only once the clock is set (no 1970 timestamps); a deep-sleep
+      node stays awake until it can send, as today.
+- [ ] S4.6 When S1.3's `IUplink` arrives: a missing server is a
+      `NullUplink`, and `CLogger` writes to Serial only. Until then the
+      checks from S4.2 and S4.3 cover it.
+
+S4 acceptance, on a D1 mini and on DisplayTest:
+
+- [ ] For each case below, the sensor colour updates every
+      `MeasureInterval`, the pulse runs smoothly, the device page answers
+      within a second, and the serial log shows no line more than once a
+      minute:
+  - MQTT off, no server
+  - MQTT on, no server
+  - MQTT on, server address that does not answer
+  - HTTP, server address that does not answer
+  - no internet (NTP unreachable)
+- [ ] With an unreachable server, free heap is stable over an hour.
+- [ ] When the server comes back, upload, health and MQTT resume without a
+      restart.
+- [ ] Saving `ServerAddress` and `UseMQTT` through `PUT /api/config` on the
+      D1 mini keeps the stored config. In `esp-multi` (2026-11-07) that save
+      followed by a restart left the D1 mini with factory defaults; the
+      serial log showed `config.json` written about 20 times and a cut-off
+      line ending in "…mory". The cause is not known yet. Find it before
+      S4 is done.
 
 ## Out of scope here
 
