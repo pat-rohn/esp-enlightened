@@ -4,6 +4,7 @@
 #include <Arduino.h>
 #include <Wire.h>
 
+#include "domain/retry_backoff.h"
 #include "touch_decode.h"
 
 namespace display
@@ -38,8 +39,7 @@ namespace display
         bool m_LongPressSent;
         unsigned long m_PenDownSince;
         touch::Point m_LastPoint;
-        unsigned long m_BackoffMs;
-        unsigned long m_PausedUntil;
+        timing::RetryBackoff m_Backoff;
         unsigned long m_FailedReads;
     };
 }

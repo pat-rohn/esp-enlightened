@@ -42,15 +42,6 @@ namespace touch
         return true;
     }
 
-    unsigned long nextBackoffMs(unsigned long current)
-    {
-        if (current < kMinBackoffMs)
-        {
-            return kMinBackoffMs;
-        }
-        return current >= kMaxBackoffMs / 2 ? kMaxBackoffMs : current * 2;
-    }
-
     Point mapToScreen(const RawTouch &raw, const Calibration &calibration, int rotation)
     {
         const int x = scale(raw.x, calibration.xMin, calibration.xMax, kPanelWidth, calibration.invertX);
