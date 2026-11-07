@@ -48,7 +48,8 @@ bool CSunriseAlarm::run()
         return true;
     }
 
-    if (!m_Settings.IsActivated)
+    // Without a clock the weekday and time are from 1970: wait.
+    if (!m_Settings.IsActivated || !m_TimeHelper->isTimeSet())
     {
         return false;
     }
