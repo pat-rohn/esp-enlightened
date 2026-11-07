@@ -595,6 +595,21 @@ Seen on flamelight after every boot: the light is on at 7/3/1 with owner
 `button` (it was off before the restart). Not checked whether `c82e630` did
 the same.
 
+go-iotedge check (2026-11-07, dashboard API, read-only):
+
+- Devices and monitoring: flamelight and SweetHome4 registered with
+  `669fe57` in their description, both online; setup log lines for every
+  restart of the new firmware are stored. flamelight's no-server restart
+  left no log line, as intended.
+- The D1 mini is `SweetHome3` (192.168.1.136): it did join WiFi later on
+  `cc28042` and was online until it was unplugged (18:22 UTC). It found no
+  sensor and sent "No sensors found" as a warning every 10.5 s (the loop's
+  sensor retry), 100+ entries. Log it once, or throttle it: open item.
+- Readings: the local measurements table has nothing from the last 24 h
+  for any device, SweetHome1 on old firmware included. MQTT readings go to
+  the forward target (`MQTTRedirectAddress`) when one is configured, so
+  storage was not checked; nothing points at the firmware.
+
 S4 acceptance, on a D1 mini and on DisplayTest:
 
 - [ ] For each case below, the sensor colour updates every
