@@ -627,6 +627,28 @@ go-iotedge check (2026-11-07, dashboard API, read-only):
   the forward target (`MQTTRedirectAddress`); forwarding is on for this
   server (confirmed), so an empty local table is expected.
 
+More devices (2026-11-07 evening):
+
+- **AnnaLight** (Feather, alarm light, 44 LEDs, buttons on 32/14, server
+  `192.168.1.144:3004`, sunrise Mon-Fri 06:45): came on USB with firmware
+  from before 2026-09-05, set to WiFi `RohnersWLAN2` (out of range), so it
+  restarted every 30 s. Flashed over USB (config kept), then, once S4.7
+  let it run without WiFi, WiFi set to `Zyxel_1FAD` through the serial
+  console. Now at 192.168.1.105 on `614fd1a`. Its server address is
+  unchanged and not reachable here, so its logs fail quietly.
+- **Phantom button presses at boot** (seen on AnnaLight and flamelight):
+  buttons started armed, so a pin reading LOW while the board booted
+  counted as a press. Every restart dimmed the light (button 1, the
+  "owner button, 7/3/1" state on flamelight) and fired `Button2GetURL`,
+  on AnnaLight a relay toggle at 192.168.1.125. Fixed in `614fd1a`:
+  a button arms only after it has been seen released. Checked on both
+  lamps: no press at boot, light stays off. A real press still needs a
+  check by hand.
+- Open: right after joining WiFi, resolving `frick-server.local` failed
+  twice on SweetHome4 and each failure blocked 7 s (MQTT, then the HTTP
+  log post), so boot was held up 14 s. The 3 s HTTP timeout does not cover
+  the name lookup. Later attempts are spaced by the backoffs.
+
 S4 acceptance, on a D1 mini and on DisplayTest:
 
 - [ ] For each case below, the sensor colour updates every
