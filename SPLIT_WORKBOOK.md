@@ -552,6 +552,32 @@ below; it needs its own step if it shows up on a device.
 Flash after S4.5: Feather 1,269,501, S3 1,221,321, D1 mini 501,544. The local
 `platformio.ini` still lists NTPClient; remove it there as well.
 
+Device tests (2026-11-07, firmware `cc28042`). Loop check: `PUT
+/api/config` with a live key (`BufferedValues`), then the time until `GET`
+shows it. Only `loop()` applies a staged config, and the web server runs in
+its own task, so this measures whether the loop is running and how fast.
+
+- **flamelight** (192.168.1.192, waveshare S3, 60 LEDs, MQTT on): updated
+  by OTA. With the server set: 5 min, loop 49 to 71 ms, heap about 219 KB.
+  With `ServerAddress` empty: restarts and keeps it, clock synced within
+  4 s, 5 min with loop 48 to 67 ms and heap steady at about 222 KB, light
+  control via `/api/led` in 40 ms, `api_contract.py --mutations --commands`
+  passes. Server set again: back up, loop fine after one 3.3 s pass at
+  6 s uptime (startup connect). Upload and health reaching go-iotedge
+  were not checked (dashboard needs a login).
+- **DisplayTest** (192.168.1.201, Feather + display): updated by OTA,
+  contract checks pass, but within about 3 min the loop stopped. The web
+  server still answered; staged config, `/restart` and OTA did not. Not on
+  USB, so no serial log; needs a power cycle. Cause unknown; compare with
+  `c547115` on USB.
+- **D1 mini** (USB): flashed, but it cannot join `Zyxel_1FAD`, and
+  `wifi_link` restarts it every 30 s, so the loop never runs. Not tested.
+- **SweetHome4** (192.168.1.91): did not answer for 10 min, not updated.
+
+Seen on flamelight after every boot: the light is on at 7/3/1 with owner
+`button` (it was off before the restart). Not checked whether `c82e630` did
+the same.
+
 S4 acceptance, on a D1 mini and on DisplayTest:
 
 - [ ] For each case below, the sensor colour updates every
