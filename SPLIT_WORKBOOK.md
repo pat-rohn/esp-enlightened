@@ -605,7 +605,11 @@ go-iotedge check (2026-11-07, dashboard API, read-only):
   `cc28042` and was online until it was unplugged (18:22 UTC). Its SCD40
   was unplugged for flashing, so it sent "No sensors found" as a warning
   every 10.5 s (the loop's sensor retry), 100+ entries. Any device with a
-  missing sensor does this. Log it once, or throttle it: open item.
+  missing sensor does this. Fixed in `e5e3831`: the search backs off
+  (10 s → 5 min) and the server gets one warning. flamelight with
+  `FindSensors` on and no sensor: one warning in 3+ min, searches at 10,
+  26, 47 s, ... Each search still blocks the loop 3.5 to 5.8 s (SCD4x
+  probe in the driver); the backoff only makes it rare.
 - Readings: the local measurements table has nothing from the last 24 h
   for any device, SweetHome1 on old firmware included. MQTT readings go to
   the forward target (`MQTTRedirectAddress`); forwarding is on for this
