@@ -179,8 +179,12 @@ All three skip when `../enlightened-protocol` is missing, so CI and other
 checkouts keep passing. A renamed field in a vector fails the firmware and
 go-iotedge tests; a renamed config key fails the app check (verified).
 
-Open for S3.7: publishing the protocol repo (GitHub) and fetching a pinned
-version in esp-enlightened's CI. Until then CI skips the vector tests.
+S3.7 (2026-11-07): `../enlightened-protocol` tagged `v1.0.0` (`5beae26`);
+the firmware CI checks it out at that tag and sets `ENLIGHTENED_PROTOCOL_DIR`,
+and with the variable set missing vectors fail instead of being ignored
+(`9cf4233`). Still to do by hand: create `pat-rohn/enlightened-protocol` on
+GitHub (public, like the other three) and push `main` and the tag. Until
+then the firmware CI fails on the checkout step.
 
 ## Rules for all phases
 
@@ -509,25 +513,119 @@ Found on a D1 mini (`BennyCO2`, SCD40, one WS2812) in `esp-multi` on
 
 Steps (one commit each, each builds, host tests pass):
 
-- [ ] S4.1 `RetryBackoff` in `lib/core/src/domain` (doubling delay with a
+- [x] S4.1 `RetryBackoff` in `lib/core/src/domain` (doubling delay with a
       cap, a reset on success, safe across `millis()` rollover), with host
       tests.
-- [ ] S4.2 MQTT: no connect attempt when the broker host is empty (log it
+- [x] S4.2 MQTT: no connect attempt when the broker host is empty (log it
       once); back off on a failed connect; subscribe only after a successful
       connect. `mqtt_events::poll()` stays silent without a client.
-- [ ] S4.3 HTTP: `http_post` does nothing when no server is set, uses a
+- [x] S4.3 HTTP: `http_post` does nothing when no server is set, uses a
       short timeout (about 3 s, connect timeout too on ESP32) and backs off
       after a transport error. This covers the logger, `initDevice`,
       health and uploads.
-- [ ] S4.4 Cap the HTTP upload buffer per series and drop the oldest
+- [x] S4.4 Cap the HTTP upload buffer per series and drop the oldest
       readings.
-- [ ] S4.5 Time sync no longer gates the loop: retry NTP with a backoff,
+- [x] S4.5 Time sync no longer gates the loop: retry NTP with a backoff,
       and measure and drive the LEDs without a clock. Readings go to the
       uplink only once the clock is set (no 1970 timestamps); a deep-sleep
       node stays awake until it can send, as today.
 - [ ] S4.6 When S1.3's `IUplink` arrives: a missing server is a
       `NullUplink`, and `CLogger` writes to Serial only. Until then the
       checks from S4.2 and S4.3 cover it.
+- [x] S4.7 No WiFi: a configured device no longer restarts after 30 s
+      without its network. It runs on (sensors, LEDs, display) and
+      `CWifiLink::poll()` retries in the background; OTA, init-device and
+      health start once WiFi is up, and a failed init-device is retried with
+      the health report. Also covers a WiFi connection lost later.
+
+Status (2026-11-07, branch `split`): S4.1 to S4.5 done, not yet flashed.
+
+| Commit | Step |
+| --- | --- |
+| `e8dbf4b` | S4.1 `domain/retry_backoff.h`, host-tested; the touch driver uses it instead of `touch::nextBackoffMs` |
+| `37e8ef3` | S4.2 MQTT: no attempt without a broker (logged once), 5 s → 1 min backoff, `connect()` is true only for a new connection and `main.cpp` subscribes only then; `mqtt_events::poll()` silent |
+| `b44ef3c` | S4.3 `postJson()`: no host → no request (logged once), 3 s timeout (connect too on ESP32), 5 s → 1 min backoff shared by all posts after a transport error; any HTTP answer resets it |
+| `2df7c58` | S4.4 `CTimeseriesData` in `timeseries_data.h`, at most 30 readings per series, oldest dropped; host-tested |
+| `64cae73`, `dac4215` | S4.5 NTPClient replaced by background SNTP (`configTime`): `startSync()` returns at once, `isTimeSet()` checks `time()`. Upload and the sunrise alarm wait for the clock; LEDs and display do not. NTPClient dropped from `platformio-examples.ini` |
+| `922a0f0` | Part of S4.6: `CLogger` prints to Serial only when no server is set; `m_IsOnline` starts false |
+| `669fe57` | S4.7: `connect()` returns false after 30 s instead of `ESP.restart()`; `poll()` retries (10 s → 2 min) and logs the WiFi status; `startNetworkServices()` in `main.cpp`; `postJson()` skips without WiFi |
+
+Deviation from S4.5: no NTP backoff. SNTP retries in the background without
+blocking, so there is nothing to back off. Side effect: on the ESP32 the
+clock survives deep sleep, so a waking node can send at once. The time zone
+is still set only once the node is online, as before.
+
+A lost WiFi connection no longer stops the loop either (S4.7).
+SweetHome4 (192.168.1.91, its WiFi `chropfmatt-u` out of range), on USB with
+`669fe57`: boots without WiFi after 30 s, measures every 5 s, retries at 10,
+20, 40, 80, 120 s, health fails quietly once a minute. flamelight on
+`669fe57`: normal WiFi path, clock at 6 s, loop fine, a second OTA works.
+Later on `chropfmatt-u` (RSSI -93): joins at boot after 9 s; the first MQTT
+attempt fails on DNS (7 s), the 5 s backoff retries and connects; init-device,
+health, log and MQTT values all reach the server. Late connect, tested on
+`e3a9a73`: the weak signal missed the 30 s boot window, `poll()` connected
+at 42.7 s, and init-device went out with the right IP. Note: the
+ESP32 reports "connection failed" for a network that is out of range too.
+
+Flash after S4.5: Feather 1,269,501, S3 1,221,321, D1 mini 501,544. The local
+`platformio.ini` still lists NTPClient; remove it there as well.
+
+Device tests (2026-11-07, firmware `cc28042`). Loop check: `PUT
+/api/config` with a live key (`BufferedValues`), then the time until `GET`
+shows it. Only `loop()` applies a staged config, and the web server runs in
+its own task, so this measures whether the loop is running and how fast.
+
+- **flamelight** (192.168.1.192, waveshare S3, 60 LEDs, MQTT on): updated
+  by OTA. With the server set: 5 min, loop 49 to 71 ms, heap about 219 KB.
+  With `ServerAddress` empty: restarts and keeps it, clock synced within
+  4 s, 5 min with loop 48 to 67 ms and heap steady at about 222 KB, light
+  control via `/api/led` in 40 ms, `api_contract.py --mutations --commands`
+  passes. Server set again: back up, loop fine after one 3.3 s pass at
+  6 s uptime (startup connect). Upload and health reaching go-iotedge
+  were not checked (dashboard needs a login).
+- **DisplayTest** (192.168.1.201, Feather + display): updated by OTA,
+  contract checks pass, but within about 3 min the loop stopped. The web
+  server still answered; staged config, `/restart` and OTA did not. On USB
+  later: the loop kept running (health every 60 s), but the screen
+  flickered and went white; `c547115` (before S4) does the same within
+  30 s. Both show AR1021 I2C timeouts (`Error 263`) from boot. Most likely
+  the loose display wiring or power spikes resetting the panel (RC reset
+  only), not S4. The loop hang may be the same I2C fault; unproven. Left
+  on `c547115`; flash `cc28042` again after rewiring.
+- **D1 mini** (USB): flashed, but it cannot join `Zyxel_1FAD`, and
+  `wifi_link` restarts it every 30 s, so the loop never runs. Not tested.
+- **SweetHome4** (192.168.1.91): did not answer for 10 min, not updated.
+
+Seen on flamelight after every boot: the light is on at 7/3/1 with owner
+`button` (it was off before the restart). Not checked whether `c82e630` did
+the same.
+
+go-iotedge check (2026-11-07, dashboard API, read-only):
+
+- Devices and monitoring: flamelight and SweetHome4 registered with
+  `669fe57` in their description, both online; setup log lines for every
+  restart of the new firmware are stored. flamelight's no-server restart
+  left no log line, as intended.
+- The D1 mini is `SweetHome3` (192.168.1.136): it did join WiFi later on
+  `cc28042` and was online until it was unplugged (18:22 UTC). Its SCD40
+  was unplugged for flashing, so it sent "No sensors found" as a warning
+  every 10.5 s (the loop's sensor retry), 100+ entries. Any device with a
+  missing sensor does this. Fixed in `e5e3831`: the search backs off
+  (10 s → 5 min) and the server gets one warning. flamelight with
+  `FindSensors` on and no sensor: one warning in 3+ min, searches at 10,
+  26, 47 s, ... Each search still blocks the loop 3.5 to 5.8 s (SCD4x
+  probe in the driver); the backoff only makes it rare.
+- D1 mini (`SweetHome3`) on `e1076a6`, flashed over USB (ESP8266 has no
+  OTA since S2.7): WiFi at 4.6 s, clock at 14 s, one "No sensors found"
+  warning, then at 60 s "Sensors found: ...MHZ19(04.43)" (sensor plugged
+  in while running), so the late-sensor path works. The description read
+  "No Sensors;No Sensors;MHZ19(04.43);": each failed search appended to it.
+  Fixed in `e3a9a73`, which also stops the search re-reading config.json. This CH340 board needs the FLASH button for
+  serial uploads only sometimes.
+- Readings: the local measurements table has nothing from the last 24 h
+  for any device, SweetHome1 on old firmware included. MQTT readings go to
+  the forward target (`MQTTRedirectAddress`); forwarding is on for this
+  server (confirmed), so an empty local table is expected.
 
 S4 acceptance, on a D1 mini and on DisplayTest:
 
@@ -547,8 +645,17 @@ S4 acceptance, on a D1 mini and on DisplayTest:
       D1 mini keeps the stored config. In `esp-multi` (2026-11-07) that save
       followed by a restart left the D1 mini with factory defaults; the
       serial log showed `config.json` written about 20 times and a cut-off
-      line ending in "…mory". The cause is not known yet. Find it before
-      S4 is done.
+      line ending in "…mory".
+      Cause: `serializeConfig()` returned `"{}"` when it could not allocate
+      its ~2 KB buffer ("Can't allocate so much memory", no newline), and
+      that was saved; the next boot read it as all defaults. Fixed in
+      `7a642ab`: the document is written straight to `config.json.tmp`,
+      checked and renamed over `config.json`; a failed save stays staged
+      and is retried (10 x 0.5 s), a restart waits for it; an unreadable
+      file is kept as `config.bad.json`; six host tests with a failing
+      in-memory LittleFS. Device test on the D1 mini pending
+      (`/tmp/s4probe/savetest.py`: 30 saves under load, 5 save+restart
+      cycles).
 
 ## Out of scope here
 
