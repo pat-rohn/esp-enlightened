@@ -633,7 +633,9 @@ void checkWebpageTriggers()
     }
 #endif
   }
-  if (runtimeCommands.restartTriggered.load())
+  // A config saved together with the restart must reach flash first; while
+  // its save is being retried, the restart waits.
+  if (runtimeCommands.restartTriggered.load() && !configman::hasStagedConfig())
   {
     Serial.println("----------------------------- RESTART -----------------------------\n\n");
     if (mqtt != nullptr)

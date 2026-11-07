@@ -134,3 +134,11 @@ inline HostSerial Serial;
 inline void delay(unsigned long)
 {
 }
+
+// Host tests set this to move time forward.
+inline unsigned long hostMillis = 0;
+
+inline unsigned long millis()
+{
+  return hostMillis;
+}

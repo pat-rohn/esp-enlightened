@@ -228,7 +228,13 @@ namespace webpage
     m_Server.on("/api/config", HTTP_GET, guarded([](AsyncWebServerRequest *request)
                                                  {
                   const auto& config = configman::getConfig();
-                  sendJson(request, 200, configman::serializeConfig(&config)); }));
+                  const String body = configman::serializeConfig(&config);
+                  if (body.isEmpty())
+                  {
+                    sendJsonMessage(request, 503, "Out of memory, try again");
+                    return;
+                  }
+                  sendJson(request, 200, body); }));
 
     // Partial write: absent keys keep their stored value, so a client sends
     // only what it is changing. The response is the stored document, which is

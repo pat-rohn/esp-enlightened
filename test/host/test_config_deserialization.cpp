@@ -723,3 +723,131 @@ void test_display_pins_need_a_restart_but_brightness_does_not()
   live.Display.FollowSunrise = false;
   TEST_ASSERT_FALSE(configuration::requiresRestart(current, live));
 }
+
+// --- Saving the configuration (the D1 mini factory-reset bug) -------------
+//
+// A save that ran out of memory used to write "{}", which the next boot read
+// as "everything default". These tests run configman against the in-memory
+// LittleFS in test/host/stubs.
+
+namespace
+{
+  void resetStore()
+  {
+    hostFiles.clear();
+    hostFsFaults = HostFsFaults();
+    hostMillis = 0;
+    configman::failedApplies = 0;
+    delete configman::exchangeStagedConfig(nullptr);
+  }
+
+  String storedSensorID()
+  {
+    JsonDocument doc;
+    if (deserializeJson(doc, hostFiles[configman::kPathToConfig]) != DeserializationError::Ok)
+    {
+      return String("<unreadable>");
+    }
+    return String(doc["SensorID"].as<const char *>());
+  }
+
+  void storeConfigWithSensorID(const char *id)
+  {
+    configman::Configuration stored;
+    stored.SensorID = id;
+    stored.IsConfigured = true;
+    TEST_ASSERT_TRUE(configman::saveConfig(&stored));
+  }
+}
+
+void test_saving_replaces_the_stored_config_and_leaves_no_temp_file()
+{
+  resetStore();
+  storeConfigWithSensorID("First");
+  storeConfigWithSensorID("Second");
+
+  TEST_ASSERT_EQUAL_STRING("Second", storedSensorID().c_str());
+  TEST_ASSERT_EQUAL_UINT32(0, hostFiles.count("/config.json.tmp"));
+}
+
+void test_a_write_cut_short_keeps_the_stored_config()
+{
+  resetStore();
+  storeConfigWithSensorID("Kept");
+
+  hostFsFaults.writeLimit = 50;
+  configman::Configuration next;
+  next.SensorID = "Lost";
+  TEST_ASSERT_FALSE(configman::saveConfig(&next));
+
+  TEST_ASSERT_EQUAL_STRING("Kept", storedSensorID().c_str());
+  TEST_ASSERT_EQUAL_UINT32(0, hostFiles.count("/config.json.tmp"));
+}
+
+void test_a_failed_rename_keeps_the_stored_config()
+{
+  resetStore();
+  storeConfigWithSensorID("Kept");
+
+  hostFsFaults.failRename = true;
+  configman::Configuration next;
+  next.SensorID = "Lost";
+  TEST_ASSERT_FALSE(configman::saveConfig(&next));
+
+  TEST_ASSERT_EQUAL_STRING("Kept", storedSensorID().c_str());
+}
+
+void test_a_staged_config_that_cannot_be_saved_stays_staged_and_is_retried()
+{
+  resetStore();
+  storeConfigWithSensorID("Old");
+  TEST_ASSERT_TRUE(configman::stageConfig(R"({"SensorID":"New"})"));
+
+  hostFsFaults.failOpenForWrite = true;
+  TEST_ASSERT_FALSE(configman::applyStagedConfig());
+  TEST_ASSERT_TRUE(configman::hasStagedConfig());
+  TEST_ASSERT_EQUAL_STRING("Old", configman::getConfig().SensorID.c_str());
+  TEST_ASSERT_EQUAL_STRING("Old", storedSensorID().c_str());
+
+  // Not again before the retry delay, even once the flash works.
+  hostFsFaults = HostFsFaults();
+  TEST_ASSERT_FALSE(configman::applyStagedConfig());
+
+  hostMillis += configman::kApplyRetryMs;
+  TEST_ASSERT_TRUE(configman::applyStagedConfig());
+  TEST_ASSERT_FALSE(configman::hasStagedConfig());
+  TEST_ASSERT_EQUAL_STRING("New", configman::getConfig().SensorID.c_str());
+  TEST_ASSERT_EQUAL_STRING("New", storedSensorID().c_str());
+}
+
+void test_a_config_that_never_saves_is_applied_until_restart_without_touching_the_file()
+{
+  resetStore();
+  storeConfigWithSensorID("Old");
+  TEST_ASSERT_TRUE(configman::stageConfig(R"({"SensorID":"New"})"));
+
+  hostFsFaults.failOpenForWrite = true;
+  bool applied = false;
+  for (int attempt = 0; attempt < configman::kApplyAttempts && !applied; ++attempt)
+  {
+    applied = configman::applyStagedConfig();
+    hostMillis += configman::kApplyRetryMs;
+  }
+
+  TEST_ASSERT_TRUE(applied);
+  TEST_ASSERT_FALSE(configman::hasStagedConfig());
+  TEST_ASSERT_EQUAL_STRING("New", configman::getConfig().SensorID.c_str());
+  TEST_ASSERT_EQUAL_STRING("Old", storedSensorID().c_str());
+}
+
+void test_an_unreadable_stored_config_is_kept_before_defaults_replace_it()
+{
+  resetStore();
+  hostFiles[configman::kPathToConfig] = "{\"SensorID\":\"Bro";
+
+  configman::readConfig();
+
+  TEST_ASSERT_EQUAL_STRING("{\"SensorID\":\"Bro", hostFiles[configman::kPathToBadConfig].c_str());
+  TEST_ASSERT_NOT_EQUAL(0, hostFiles.count(configman::kPathToConfig));
+  TEST_ASSERT_NOT_EQUAL(std::string("<unreadable>"), std::string(storedSensorID().c_str()));
+}
