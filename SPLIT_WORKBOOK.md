@@ -528,6 +528,11 @@ Steps (one commit each, each builds, host tests pass):
 - [ ] S4.6 When S1.3's `IUplink` arrives: a missing server is a
       `NullUplink`, and `CLogger` writes to Serial only. Until then the
       checks from S4.2 and S4.3 cover it.
+- [x] S4.7 No WiFi: a configured device no longer restarts after 30 s
+      without its network. It runs on (sensors, LEDs, display) and
+      `CWifiLink::poll()` retries in the background; OTA, init-device and
+      health start once WiFi is up, and a failed init-device is retried with
+      the health report. Also covers a WiFi connection lost later.
 
 Status (2026-11-07, branch `split`): S4.1 to S4.5 done, not yet flashed.
 
@@ -539,15 +544,20 @@ Status (2026-11-07, branch `split`): S4.1 to S4.5 done, not yet flashed.
 | `2df7c58` | S4.4 `CTimeseriesData` in `timeseries_data.h`, at most 30 readings per series, oldest dropped; host-tested |
 | `64cae73`, `dac4215` | S4.5 NTPClient replaced by background SNTP (`configTime`): `startSync()` returns at once, `isTimeSet()` checks `time()`. Upload and the sunrise alarm wait for the clock; LEDs and display do not. NTPClient dropped from `platformio-examples.ini` |
 | `922a0f0` | Part of S4.6: `CLogger` prints to Serial only when no server is set; `m_IsOnline` starts false |
+| `669fe57` | S4.7: `connect()` returns false after 30 s instead of `ESP.restart()`; `poll()` retries (10 s → 2 min) and logs the WiFi status; `startNetworkServices()` in `main.cpp`; `postJson()` skips without WiFi |
 
 Deviation from S4.5: no NTP backoff. SNTP retries in the background without
 blocking, so there is nothing to back off. Side effect: on the ESP32 the
 clock survives deep sleep, so a waking node can send at once. The time zone
 is still set only once the node is online, as before.
 
-Not covered yet: a lost WiFi connection still `return`s from the loop before
-measuring (`connectWifi()` in `src/main.cpp`). That is outside the cases
-below; it needs its own step if it shows up on a device.
+A lost WiFi connection no longer stops the loop either (S4.7).
+SweetHome4 (192.168.1.91, its WiFi `chropfmatt-u` out of range), on USB with
+`669fe57`: boots without WiFi after 30 s, measures every 5 s, retries at 10,
+20, 40, 80, 120 s, health fails quietly once a minute. flamelight on
+`669fe57`: normal WiFi path, clock at 6 s, loop fine, a second OTA works.
+init-device after a late connect is not tested on a device yet. Note: the
+ESP32 reports "connection failed" for a network that is out of range too.
 
 Flash after S4.5: Feather 1,269,501, S3 1,221,321, D1 mini 501,544. The local
 `platformio.ini` still lists NTPClient; remove it there as well.
