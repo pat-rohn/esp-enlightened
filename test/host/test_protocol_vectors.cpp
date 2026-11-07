@@ -15,7 +15,8 @@
 // The shared vectors in ../enlightened-protocol (or $ENLIGHTENED_PROTOCOL_DIR):
 // each one holds a body's fields as `input` and the exact `body` the firmware
 // must send. go-iotedge decodes the same bodies in its own tests. Without the
-// sibling checkout these tests are ignored, not failed.
+// sibling checkout these tests are ignored, unless ENLIGHTENED_PROTOCOL_DIR
+// is set (CI), where they fail.
 
 namespace
 {
@@ -60,8 +61,10 @@ namespace
         return String(s == nullptr ? "" : s);
     }
 
-    // Runs `check` on every vector of `contract`; ignores the test when the
-    // protocol checkout is absent.
+    // Runs `check` on every vector of `contract`. Without vectors the test
+    // is ignored for a plain sibling checkout, but fails when
+    // ENLIGHTENED_PROTOCOL_DIR is set: CI sets it, and a broken pin there
+    // must not pass silently.
     template <typename Check>
     void forEachVector(const char *contract, Check check)
     {
@@ -69,6 +72,10 @@ namespace
         if (files.empty())
         {
             const std::string message = "no vectors in " + (protocolDir() / "vectors" / contract).string();
+            if (std::getenv("ENLIGHTENED_PROTOCOL_DIR") != nullptr)
+            {
+                TEST_FAIL_MESSAGE(message.c_str());
+            }
             TEST_IGNORE_MESSAGE(message.c_str());
             return;
         }
