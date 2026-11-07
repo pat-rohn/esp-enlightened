@@ -103,8 +103,6 @@ bool noSensorsReported = false;
 
 wifi_link::CWifiLink wifiLink;
 
-std::map<String, float> sensorOffsets;
-
 unsigned long lastUpdate = millis();
 int valueCounter = 0;
 String bootID;
@@ -438,7 +436,7 @@ bool measureAndSendSensorData()
     {
       String name = configman::getConfig().SensorID;
       String valueName = name + it->second.name;
-      timeSeries->newValue(valueName, it->second.value + sensorOffsets[valueName]);
+      timeSeries->newValue(valueName, it->second.value);
     }
   }
 
@@ -530,7 +528,9 @@ void setup()
   const String desc = deviceDescription();
   if (hasSensors)
   {
-    lastUpdate = millis() - configman::getConfig().MeasureInterval;
+    // MeasureInterval is in seconds: back-date by a whole interval so the
+    // first reading comes right away, not one interval after boot.
+    lastUpdate = millis() - static_cast<unsigned long>(configman::getConfig().MeasureInterval) * 1000UL;
   }
 
   if (wifiLink.connected())
