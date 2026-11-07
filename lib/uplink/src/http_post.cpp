@@ -1,6 +1,8 @@
 #include "http_post.h"
 
 #include "domain/ingest_auth.h"
+#include "domain/retry_backoff.h"
+#include "timeseries.h"
 
 #ifdef ESP8266
 #include <ESP8266WiFi.h>
@@ -14,13 +16,38 @@
 
 namespace uplink
 {
+    namespace
+    {
+        constexpr uint16_t kTimeoutMs = 3000;
+        timing::RetryBackoff backoff(5000, 60000);
+        bool noServerLogged = false;
+    }
+
     bool postJson(const String &url, const String &body, const String &ingestToken)
     {
+        if (timeseries::brokerHost(url).length() == 0)
+        {
+            if (!noServerLogged)
+            {
+                noServerLogged = true;
+                Serial.println("HTTP: no server address set, not sending");
+            }
+            return false;
+        }
+        if (!backoff.ready(millis()))
+        {
+            return false;
+        }
+
         WiFiClient client;
         HTTPClient http;
         Serial.println(url);
 
         http.begin(client, url.c_str());
+        http.setTimeout(kTimeoutMs);
+#ifdef ESP32
+        http.setConnectTimeout(kTimeoutMs);
+#endif
         const String authorization = ingest_auth::authorizationHeader(ingestToken);
         if (authorization.length() > 0)
         {
@@ -28,6 +55,17 @@ namespace uplink
         }
         Serial.println("Post data");
         const int httpResponseCode = http.POST(body.c_str());
+        // Negative codes are transport errors (no connection, timeout); any
+        // answer, even an error status, means the server is there.
+        if (httpResponseCode < 0)
+        {
+            backoff.fail(millis());
+            Serial.printf("HTTP: %s, next try in %lu s\n", HTTPClient::errorToString(httpResponseCode).c_str(),
+                          static_cast<unsigned long>(backoff.delayMs() / 1000));
+            http.end();
+            return false;
+        }
+        backoff.succeed();
 
         if (httpResponseCode >= 200 && httpResponseCode < 300)
         {
