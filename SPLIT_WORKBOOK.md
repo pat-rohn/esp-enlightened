@@ -607,8 +607,8 @@ go-iotedge check (2026-11-07, dashboard API, read-only):
   sensor retry), 100+ entries. Log it once, or throttle it: open item.
 - Readings: the local measurements table has nothing from the last 24 h
   for any device, SweetHome1 on old firmware included. MQTT readings go to
-  the forward target (`MQTTRedirectAddress`) when one is configured, so
-  storage was not checked; nothing points at the firmware.
+  the forward target (`MQTTRedirectAddress`); forwarding is on for this
+  server (confirmed), so an empty local table is expected.
 
 S4 acceptance, on a D1 mini and on DisplayTest:
 
