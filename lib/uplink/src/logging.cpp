@@ -1,18 +1,21 @@
 #include "logging.h"
 #include "http_post.h"
 #include "ingest_codec.h"
+#include "timeseries.h"
 
 namespace logging
 {
-    CLogger::CLogger(const String &serverAddress, const String &deviceID) : m_ServerAddress(ingest::serverUrl(serverAddress)),
-                                                                            m_DeviceID(deviceID)
+    CLogger::CLogger(const String &serverAddress, const String &deviceID)
+        : m_HasServer(timeseries::brokerHost(serverAddress).length() > 0),
+          m_ServerAddress(ingest::serverUrl(serverAddress)),
+          m_DeviceID(deviceID)
     {
-        Serial.printf("[INFO] Server address %s\n", m_ServerAddress.c_str());
+        Serial.printf("[INFO] Server address %s\n", m_HasServer ? m_ServerAddress.c_str() : "(none, Serial only)");
     }
 
     void CLogger::logMessage(const String &msg, Level level)
     {
-        if (!m_IsOnline)
+        if (!m_IsOnline || !m_HasServer)
         {
             Serial.printf("[OFFLINE] %s: %s\n", m_DeviceID.c_str(), msg.c_str());
             return;
