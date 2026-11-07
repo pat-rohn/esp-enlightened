@@ -9,11 +9,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # The shared wire contracts, pinned to a tag. Bump the tag to roll a
+      # contract change out; the vector tests fail if the checkout is empty.
+      - uses: actions/checkout@v4
+        with:
+          repository: pat-rohn/enlightened-protocol
+          ref: v1.0.0
+          path: enlightened-protocol
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: python -m pip install --upgrade platformio intelhex
       - run: pio test -c platformio-tests.ini -e native
+        env:
+          ENLIGHTENED_PROTOCOL_DIR: ${{ github.workspace }}/enlightened-protocol
 
   example-builds:
     runs-on: ubuntu-latest
