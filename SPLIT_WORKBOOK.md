@@ -567,9 +567,13 @@ its own task, so this measures whether the loop is running and how fast.
   were not checked (dashboard needs a login).
 - **DisplayTest** (192.168.1.201, Feather + display): updated by OTA,
   contract checks pass, but within about 3 min the loop stopped. The web
-  server still answered; staged config, `/restart` and OTA did not. Not on
-  USB, so no serial log; needs a power cycle. Cause unknown; compare with
-  `c547115` on USB.
+  server still answered; staged config, `/restart` and OTA did not. On USB
+  later: the loop kept running (health every 60 s), but the screen
+  flickered and went white; `c547115` (before S4) does the same within
+  30 s. Both show AR1021 I2C timeouts (`Error 263`) from boot. Most likely
+  the loose display wiring or power spikes resetting the panel (RC reset
+  only), not S4. The loop hang may be the same I2C fault; unproven. Left
+  on `c547115`; flash `cc28042` again after rewiring.
 - **D1 mini** (USB): flashed, but it cannot join `Zyxel_1FAD`, and
   `wifi_link` restarts it every 30 s, so the loop never runs. Not tested.
 - **SweetHome4** (192.168.1.91): did not answer for 10 min, not updated.
