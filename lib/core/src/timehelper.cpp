@@ -3,66 +3,37 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-WiFiUDP ntpUDP;
-
-CTimeHelper::CTimeHelper() : m_TimeClient(NTPClient(ntpUDP))
+namespace
 {
-    // initTime();
-    // timeClient.begin();
-    // todo: fix this
-    Serial.print("CTimeHelper");
+    // 2022-04-26; anything earlier is the clock counting from 1970.
+    constexpr time_t kFirstValidTime = 1651000000;
+}
+
+CTimeHelper::CTimeHelper()
+{
 }
 
 bool CTimeHelper::isTimeSet()
 {
-    return m_TimeClient.isTimeSet();
+    return time(nullptr) >= kFirstValidTime;
 }
 
-bool CTimeHelper::initTime()
+void CTimeHelper::startSync()
 {
-    m_TimeClient.setUpdateInterval(120 * 1000);
+    if (m_SyncStarted)
+    {
+        return;
+    }
+    m_SyncStarted = true;
     configTime(0, 0, "pool.ntp.org", "time.nist.gov");
-    unsigned long endTime = millis() + 5000;
-    Serial.println("Synchronization...");
-    m_TimeClient.begin();
     // https://github.com/nayarsystems/posix_tz_db/blob/master/zones.csv
     setenv("TZ", "CET-1CEST,M3.5.0,M10.5.0/3", 1);
     tzset();
-    while (millis() < endTime)
-    {
-        Serial.print(" .. ");
-        if (m_TimeClient.forceUpdate())
-        {
-            Serial.println("Timesync success");
-            unsigned long timeout = millis() + 60000;
-            time_t now = 0;
-            while (now < 1651000000)
-            {
-                Serial.print("Wait for time...");
-                Serial.println(now);
-                delay(500);
-                time(&now);
-                if (millis() > timeout)
-                {
-                    Serial.println("Timeout while waiting for time. ");
-                    break;
-                }
-            }
-            auto time = getHoursAndMinutes();
-            Serial.printf("Local time is: %ld:%ld\n", time.first, time.second);
-
-            return true;
-        }
-        delay(600);
-    }
-
-    Serial.println("Failed to sync...");
-    return m_TimeClient.update();
+    Serial.println("Time: SNTP started");
 }
 
 String CTimeHelper::getTimestamp()
 {
-    m_TimeClient.update();
     time_t now;
     char strftime_buf[64];
     struct tm timeinfo;

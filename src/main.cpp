@@ -327,6 +327,12 @@ bool measureAndSendSensorData()
   {
     return true;
   }
+  // No clock, no upload: the server would get 1970 timestamps. Returning
+  // false also keeps a deep-sleep node awake until it can send.
+  if (!timeHelper->isTimeSet())
+  {
+    return false;
+  }
   for (it = values.begin(); it != values.end(); it++)
   {
     if (it->second.isValid && timeSeries != nullptr)
@@ -691,13 +697,14 @@ void loop()
       mqtt_events::subscribe();
 #endif
     }
-    if (!timeHelper->isTimeSet())
+    // Measuring and the LEDs go on without a clock; only the upload waits
+    // for it (see measureAndSendSensorData()).
+    timeHelper->startSync();
+    static bool timeSetLogged = false;
+    if (!timeSetLogged && timeHelper->isTimeSet())
     {
-      if (!timeHelper->initTime())
-      {
-        Serial.println("Time not yet initialized.");
-        return;
-      }
+      timeSetLogged = true;
+      Serial.println("Time: clock set");
     }
   }
 

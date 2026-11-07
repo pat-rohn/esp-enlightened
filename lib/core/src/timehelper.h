@@ -3,17 +3,19 @@
 
 #include <Arduino.h>
 
-#include <NTPClient.h>
-#include <WiFiUdp.h>
-
 class CTimeHelper
 {
 
 public:
     CTimeHelper();
     virtual ~CTimeHelper(){};
+    // True once the system clock holds a real date (set by SNTP, or kept
+    // across deep sleep on the ESP32).
     bool isTimeSet();
-    bool initTime();
+    // Starts SNTP in the background and sets the time zone. Returns at
+    // once; later calls do nothing. SNTP keeps retrying and resyncing on
+    // its own, so a missing NTP server never blocks the loop.
+    void startSync();
     String getTimestamp();
 
     String fillUpZeros(int number);
@@ -22,7 +24,7 @@ public:
     int getWeekDay();
 
 private:
-    NTPClient m_TimeClient;
+    bool m_SyncStarted = false;
 };
 
 #endif
