@@ -556,7 +556,10 @@ SweetHome4 (192.168.1.91, its WiFi `chropfmatt-u` out of range), on USB with
 `669fe57`: boots without WiFi after 30 s, measures every 5 s, retries at 10,
 20, 40, 80, 120 s, health fails quietly once a minute. flamelight on
 `669fe57`: normal WiFi path, clock at 6 s, loop fine, a second OTA works.
-init-device after a late connect is not tested on a device yet. Note: the
+Later on `chropfmatt-u` (RSSI -93): joins at boot after 9 s; the first MQTT
+attempt fails on DNS (7 s), the 5 s backoff retries and connects; init-device,
+health, log and MQTT values all reach the server. init-device after a late
+connect is still not tested on a device. Note: the
 ESP32 reports "connection failed" for a network that is out of range too.
 
 Flash after S4.5: Feather 1,269,501, S3 1,221,321, D1 mini 501,544. The local
