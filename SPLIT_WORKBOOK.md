@@ -654,7 +654,7 @@ S4 acceptance, on a D1 mini and on DisplayTest:
       and is retried (10 x 0.5 s), a restart waits for it; an unreadable
       file is kept as `config.bad.json`; six host tests with a failing
       in-memory LittleFS. Device test on the D1 mini pending
-      (`/tmp/s4probe/savetest.py`: 30 saves under load, 5 save+restart
+      (`test/integration/config_save.py`: 30 saves under load, 5 save+restart
       cycles).
 
 ## Out of scope here
