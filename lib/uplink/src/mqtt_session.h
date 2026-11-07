@@ -3,6 +3,7 @@
 
 #include <Arduino.h>
 #include "ArduinoMqttClient.h"
+#include "domain/retry_backoff.h"
 #include "logging.h"
 
 #ifdef ESP8266
@@ -30,9 +31,12 @@ namespace uplink
 
         CMqttSession(const Settings &settings, logging::CLogger *logger);
 
-        // Connects when MQTT is enabled, WiFi is up and the client is not
-        // connected yet. Blocks for the broker's answer.
-        void connect();
+        // Connects when MQTT is enabled, a broker is set, WiFi is up and
+        // the client is not connected yet. Blocks for the broker's answer.
+        // After a failure the next attempt waits (5 s doubling to 1 min).
+        // True only when this call made the connection, so the caller
+        // subscribes once per connection.
+        bool connect();
         void publishAvailability(const char *state);
         bool connected() { return m_Client.connected(); }
         bool enabled() const { return m_Settings.enabled; }
@@ -45,7 +49,9 @@ namespace uplink
         logging::CLogger *m_Logger;
         WiFiClient m_WifiClient;
         MqttClient m_Client;
+        timing::RetryBackoff m_Backoff{5000, 60000};
         unsigned long m_LastFailLog = 0;
+        bool m_NoBrokerLogged = false;
     };
 }
 
