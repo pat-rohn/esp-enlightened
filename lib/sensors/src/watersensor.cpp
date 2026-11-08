@@ -8,32 +8,31 @@
 
 namespace watersensor
 {
-    unsigned long clickCounter = 0;
-    unsigned long lastTime = millis();
-    unsigned long lastClickCount = 0;
-    unsigned long lastClickTime = millis();
+    // Written by the interrupt; each is one aligned 32-bit word.
+    volatile uint32_t clickCounter = 0;
+    volatile uint32_t lastClickTime = 0;
+
+    uint32_t lastClickCount = 0;
 
     double getClicks()
     {
-        double clicks = clickCounter - lastClickCount;
-        lastClickCount = clickCounter;
+        const uint32_t count = clickCounter;
+        double clicks = count - lastClickCount;
+        lastClickCount = count;
         return clicks;
     }
 
+    // No Serial in here: it can crash the ESP32, for instance when a click
+    // arrives during a flash write.
     IRAM_ATTR void detectRainClick()
     {
-        unsigned long now = millis();
+        const uint32_t now = millis();
         if (now - lastClickTime < 250)
         {
-            // Serial.print(" . "); // skip
             return;
         }
         lastClickTime = now;
-        Serial.print("Counter;Vol:  ");
-        Serial.print(clickCounter);
-        Serial.print("; ");
-
-        clickCounter++;
+        clickCounter = clickCounter + 1;
     }
 
     void start(uint8_t pin)

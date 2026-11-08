@@ -188,6 +188,7 @@ void test_an_alarm_does_not_fire_when_not_due();
 void test_button_steps_up_through_the_levels();
 void test_button_after_a_pause_turns_a_lit_strip_off();
 void test_button_turns_on_from_off_whatever_the_pause();
+void test_wind_peak_comes_from_the_shortest_interval();
 void test_cached_values_are_copied_and_aged();
 void test_web_task_reads_while_loop_replaces_config_and_readings();
 
@@ -306,6 +307,7 @@ int main()
   RUN_TEST(test_button_steps_up_through_the_levels);
   RUN_TEST(test_button_after_a_pause_turns_a_lit_strip_off);
   RUN_TEST(test_button_turns_on_from_off_whatever_the_pause);
+  RUN_TEST(test_wind_peak_comes_from_the_shortest_interval);
   RUN_TEST(test_cached_values_are_copied_and_aged);
   RUN_TEST(test_web_task_reads_while_loop_replaces_config_and_readings);
   return UNITY_END();
