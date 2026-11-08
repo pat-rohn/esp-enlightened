@@ -201,6 +201,11 @@ void test_a_light_command_reads_every_field();
 void test_a_partial_light_command_leaves_the_rest_alone();
 void test_light_command_numbers_are_clamped();
 void test_a_bad_light_command_is_ignored();
+void test_a_held_button_counts_once_after_it_is_stable();
+void test_a_short_spike_is_not_a_press();
+void test_a_pin_low_at_boot_is_not_a_press();
+void test_a_button_must_be_released_before_the_next_press();
+void test_a_button_without_a_pin_is_ignored();
 void test_cached_values_are_copied_and_aged();
 void test_web_task_reads_while_loop_replaces_config_and_readings();
 
@@ -332,6 +337,11 @@ int main()
   RUN_TEST(test_a_partial_light_command_leaves_the_rest_alone);
   RUN_TEST(test_light_command_numbers_are_clamped);
   RUN_TEST(test_a_bad_light_command_is_ignored);
+  RUN_TEST(test_a_held_button_counts_once_after_it_is_stable);
+  RUN_TEST(test_a_short_spike_is_not_a_press);
+  RUN_TEST(test_a_pin_low_at_boot_is_not_a_press);
+  RUN_TEST(test_a_button_must_be_released_before_the_next_press);
+  RUN_TEST(test_a_button_without_a_pin_is_ignored);
   RUN_TEST(test_cached_values_are_copied_and_aged);
   RUN_TEST(test_web_task_reads_while_loop_replaces_config_and_readings);
   return UNITY_END();

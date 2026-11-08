@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <cstdint>
 #include <cstdio>
+#include <map>
 #include <string>
 #include <type_traits>
 
@@ -139,6 +140,20 @@ public:
 inline HostSerial Serial;
 
 inline void delay(unsigned long)
+{
+}
+
+// Host tests set pin levels here; a pin reads HIGH unless set otherwise.
+#define LOW 0
+#define HIGH 1
+#define INPUT 0
+inline std::map<int, int> hostPinLevels;
+inline int digitalRead(int pin)
+{
+  const auto level = hostPinLevels.find(pin);
+  return level == hostPinLevels.end() ? HIGH : level->second;
+}
+inline void pinMode(int, int)
 {
 }
 
