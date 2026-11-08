@@ -236,8 +236,7 @@ int LedStrip::runModeAction()
     switch (m_LEDMode)
     {
     case LEDModes::colorful:
-        colorfulMode();
-        return 50;
+        return colorfulMode() + 50;
         break;
     case LEDModes::campfire:
         campfireMode();
@@ -259,7 +258,7 @@ int LedStrip::runModeAction()
     }
 }
 
-void LedStrip::colorfulMode()
+int LedStrip::colorfulMode()
 {
     const double maxBrightness = 4.0 * m_Factor;
 
@@ -283,10 +282,10 @@ void LedStrip::colorfulMode()
     {
         waitTime = 70 - (m_ColorfulMode.LedActioncounter % 50);
     }
-    delay(waitTime);
 
     m_ColorfulMode.LedActioncounter++;
     m_NextLEDActionTime = millis() + waitTime;
+    return waitTime;
 }
 
 void LedStrip::campfireMode()
