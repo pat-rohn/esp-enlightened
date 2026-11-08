@@ -299,12 +299,11 @@ void LedStrip::campfireMode()
                                        57, 56, 55, 54, 52, 51, 50, 49, 49, 50,
                                        51, 53, 54, 55, 55, 54, 52, 50, 48, 47};
 
-    for (int i = 0; i <= m_NrOfPixels; i++)
+    // One entry per pixel: LastIndexRed/Green go up to the last pixel.
+    for (size_t i = colorTemplate.size(); i < static_cast<size_t>(m_NrOfPixels); i++)
     {
-        if (colorTemplate.size() <= uint8_t(i))
-        {
-            colorTemplate.emplace_back(colorTemplate[i % 30]);
-        }
+        const uint8_t value = colorTemplate[i % 30];
+        colorTemplate.push_back(value);
     }
     double random = (rand() % 100) / 100.0;
     if (random < 0.5)
