@@ -80,13 +80,6 @@ namespace mqtt_events
 
     bool poll(LightCommand &received)
     {
-        // No client in offline mode, no connection without a broker: both
-        // are normal, so stay quiet (this runs on every loop pass).
-        if (mqttClient == nullptr || !mqttClient->connected())
-        {
-            return false;
-        }
-        mqttClient->poll();
         if (hasCommand)
         {
             hasCommand = false;

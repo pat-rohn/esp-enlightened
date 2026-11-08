@@ -87,6 +87,14 @@ namespace uplink
         return true;
     }
 
+    void CMqttSession::poll()
+    {
+        if (m_Client.connected())
+        {
+            m_Client.poll();
+        }
+    }
+
     void CMqttSession::stop()
     {
         if (m_Client.connected())

@@ -39,6 +39,8 @@ namespace uplink
         // True only when this call made the connection, so the caller
         // subscribes once per connection.
         bool connect();
+        // Every loop pass: keepalive and incoming messages.
+        void poll();
         void publishAvailability(const char *state);
         bool connected() { return m_Client.connected(); }
         bool enabled() const { return m_Settings.enabled; }

@@ -34,7 +34,7 @@ Light JSON Topic used for Home Assistant:
 
     void setup(MqttClient *mqttClient, const String topic);
     void subscribe();
-    // True when a command arrived.
+    // True when a command arrived. CMqttSession::poll() does the receiving.
     bool poll(LightCommand &received);
     void onMqttMessage(int messageSize);
     void sendStateTopic(std::array<uint8_t, 3> colors, bool on, double factor);

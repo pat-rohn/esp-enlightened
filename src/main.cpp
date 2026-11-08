@@ -687,6 +687,10 @@ void loop()
   serial_console::poll(&runtimeCommands.restartTriggered);
   checkWebpageTriggers();
   sensor::serviceCo2Calibration();
+  if (mqtt != nullptr)
+  {
+    mqtt->poll();
+  }
 #if HAS_LAMP
   handleMQTT();
   ledService->update();
