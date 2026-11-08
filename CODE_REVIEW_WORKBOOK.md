@@ -362,8 +362,20 @@ weak WiFi) where it matters.
       - **One scare:** connection refused about 5 s after a test run. It did not
         recur in the hammer. Probably the `/restart` that ends
         `api_contract.py --commands`, handled late; not proven.
-- [ ] **P4 Alarm and buttons (R14, M14, M15, R15, R20):** with host tests for
-      the scheduling.
+- [x] **P4 Alarm and buttons (R14, M14, M15, R15, R20):** the "fire once" rule
+      and the button levels are pure code with host tests (114 tests). A missed
+      minute is not caught up: no block left should last a minute. Results on
+      2026-11-08, flamelight, `test/integration/alarm_stop.py`:
+      - **Old firmware:** "the alarm started again in its minute", and the owner
+        stayed `sunrise` after an alarm test.
+      - **New firmware:** the alarm fires, the button stops it, and it stays
+        stopped for the 50 checks to the end of the minute. The owner is
+        `button` after the button and `manual` after an alarm test. The stored
+        alarm was restored both times. `api_contract.py --mutations` passes.
+      - **Not tested:** a physical button (the test uses `POST /api/button/1`,
+        the same handler), and the MQTT state message from M15.
+      - **Still open:** Home Assistant is told neither when a sunrise starts nor
+        when it ends by itself; M15 only covers the button.
 - [ ] **P5 Sensors (B22/R16, B11, B14, B18, B23/B24, M17, R17):** SCD30
       calibration first (data quality on SweetHome1): replug power-on only
       and delayed, below-400 recalibration removed, then the API, its

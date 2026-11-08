@@ -9,76 +9,36 @@
 light_level level = light_level::off;
 unsigned long buttonResetTime = millis();
 
+namespace
+{
+    void applyLevel(LedStrip *leds, light_level next)
+    {
+        level = next;
+        const configman::Configuration &config = configman::getConfig();
+        const configman::Light &color = next == light_level::low      ? config.LightLow
+                                        : next == light_level::medium ? config.LightMedium
+                                                                      : config.LightHigh;
+        leds->m_LEDMode = next == light_level::off ? LedStrip::LEDModes::off : LedStrip::LEDModes::on;
+        leds->m_Factor = 1.0;
+        leds->setColor(color.Red, color.Green, color.Blue);
+        leds->m_Owner = LedStrip::LEDOwner::button;
+        leds->applyModeAndColor();
+    }
+}
+
 void handleButton1(sunrise::CSunriseAlarm *sunrise, LedStrip *leds)
 {
     Serial.println("Button 1 pressed");
-    if (sunrise != nullptr && sunrise->run())
+    if (sunrise != nullptr && sunrise->isRunning())
     {
         Serial.println("interrupt sunrise");
         sunrise->interruptAlarm();
-        Serial.println("turn off");
-        leds->m_LEDMode = LedStrip::LEDModes::off;
-        level = light_level::off;
-        leds->m_Factor = 1.0;
-        leds->setColor(configman::getConfig().LightHigh.Red, configman::getConfig().LightHigh.Green, configman::getConfig().LightHigh.Blue);
-        leds->m_Owner = LedStrip::LEDOwner::button;
-        leds->applyModeAndColor();
-        return;
-    }
-
-    LedStrip::LEDModes mode = leds->m_LEDMode;
-    if (mode == LedStrip::LEDModes::off || level == light_level::off)
-    {
-        Serial.println("Turn to low");
-        leds->m_LEDMode = LedStrip::LEDModes::on;
-        level = light_level::low;
-        leds->m_Factor = 1.0;
-        leds->setColor(configman::getConfig().LightLow.Red, configman::getConfig().LightLow.Green, configman::getConfig().LightLow.Blue);
-        leds->m_Owner = LedStrip::LEDOwner::button;
-        leds->applyModeAndColor();
-    }
-    else if (timing::deadlineReached(millis(), buttonResetTime))
-    {
-        Serial.println("turn off");
-        leds->m_LEDMode = LedStrip::LEDModes::off;
-        level = light_level::off;
-        leds->m_Factor = 1.0;
-        leds->setColor(configman::getConfig().LightHigh.Red, configman::getConfig().LightHigh.Green, configman::getConfig().LightHigh.Blue);
-        leds->m_Owner = LedStrip::LEDOwner::button;
-        leds->applyModeAndColor();
+        applyLevel(leds, light_level::off);
     }
     else
     {
-        if (level == light_level::low)
-        {
-            Serial.println("turn to medium");
-            leds->m_LEDMode = LedStrip::LEDModes::on;
-            level = light_level::medium;
-            leds->m_Factor = 1.0;
-            leds->setColor(configman::getConfig().LightMedium.Red, configman::getConfig().LightMedium.Green, configman::getConfig().LightMedium.Blue);
-            leds->m_Owner = LedStrip::LEDOwner::button;
-        leds->applyModeAndColor();
-        }
-        else if (level == light_level::medium)
-        {
-            Serial.println("turn to high");
-            leds->m_LEDMode = LedStrip::LEDModes::on;
-            level = light_level::high;
-            leds->m_Factor = 1.0;
-            leds->setColor(configman::getConfig().LightHigh.Red, configman::getConfig().LightHigh.Green, configman::getConfig().LightHigh.Blue);
-            leds->m_Owner = LedStrip::LEDOwner::button;
-        leds->applyModeAndColor();
-        }
-        else
-        {
-            Serial.println("turn off");
-            leds->m_LEDMode = LedStrip::LEDModes::off;
-            level = light_level::off;
-            leds->m_Factor = 1.0;
-            leds->setColor(configman::getConfig().LightHigh.Red, configman::getConfig().LightHigh.Green, configman::getConfig().LightHigh.Blue);
-            leds->m_Owner = LedStrip::LEDOwner::button;
-        leds->applyModeAndColor();
-        }
+        applyLevel(leds, nextLightLevel(level, leds->m_LEDMode == LedStrip::LEDModes::off,
+                                        timing::deadlineReached(millis(), buttonResetTime)));
     }
     mqtt_events::sendStateTopic(leds->getColor(), leds->m_LEDMode == LedStrip::LEDModes::on, leds->m_Factor);
     buttonResetTime = millis() + 5000;
