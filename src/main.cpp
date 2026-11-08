@@ -285,7 +285,8 @@ void configureDevice()
 
   if (!configman::getConfig().IsOfflineMode)
   {
-    mqtt->connect();
+    // Connects in the loop: a slow broker or name lookup must not hold up the
+    // first reading and the web server.
 #if HAS_LAMP
     mqtt_events::setup(mqtt->client(), configman::getConfig().MQTTTopic);
 #endif
@@ -513,14 +514,24 @@ void setup()
     // MeasureInterval is in seconds: back-date by a whole interval so the
     // first reading comes right away, not one interval after boot.
     lastUpdate = millis() - static_cast<unsigned long>(configman::getConfig().MeasureInterval) * 1000UL;
+    // For the display and /api/status: a failed name lookup below, or a slow
+    // broker in the loop, can take seconds. The loop takes the first reading
+    // to upload.
+    const auto firstValues = sensor::getValues();
+    if (!firstValues.empty())
+    {
+      sensor::cacheValues(firstValues);
+    }
   }
+
+  // Before anything that can wait for the network, so the device answers.
+  webPage->beginServer();
 
   if (wifiLink.connected())
   {
     startNetworkServices();
   }
 
-  webPage->beginServer();
 #if ENABLE_DISPLAY
   if (displayService != nullptr)
   {
@@ -750,6 +761,12 @@ void loop()
       {
 #if HAS_LAMP
         mqtt_events::subscribe();
+        if (configman::getConfig().NumberOfLEDs > 0)
+        {
+          mqtt_events::sendStateTopic(ledStrip->getColor(),
+                                      ledStrip->m_LEDMode == LedStrip::LEDModes::on,
+                                      ledStrip->m_Factor);
+        }
 #endif
       }
       // Measuring and the LEDs go on without a clock; only the upload
