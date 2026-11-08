@@ -1,4 +1,6 @@
 #include "sensors.h"
+#include "domain/sht30_decode.h"
+#include <algorithm>
 // #include <M5Core2.h>
 #include <Adafruit_Sensor.h>
 
@@ -56,6 +58,13 @@ namespace sensor
     // The sensors report 0 and below as well, so 0 cannot mean "no reading".
     constexpr float kNoTemperatureBelow = -40.0F;
 
+    void addSensorName(const char *name)
+    {
+        if (std::find(m_SensorNames.begin(), m_SensorNames.end(), name) == m_SensorNames.end())
+        {
+            m_SensorNames.push_back(name);
+        }
+    }
 #if USE_ALL_SENSORS
     MHZ19 myMHZ19;
     Adafruit_BME280 bme; // I2C
@@ -295,6 +304,18 @@ namespace sensor
                 }
             }
         }
+        if (m_SensorTypes.find(SensorType::sht30) != m_SensorTypes.end())
+        {
+            for (const auto &val : getSHT30())
+            {
+                if (val.isValid)
+                {
+                    // Next to a BMP280 (the ENV shield) its temperature stays
+                    // the BMP280's, as it has always been.
+                    res.emplace(val.name, val);
+                }
+            }
+        }
         if (m_SensorTypes.find(SensorType::mhz19) != m_SensorTypes.end())
         {
             for (const auto &val : getMHZ19())
@@ -475,14 +496,18 @@ namespace sensor
         sensorData[1].unit = "mbar";
         sensorData[1].name = "Pressure";
 
-        unsigned int data[6];
+        return sensorData;
+    }
 
-        // Start I2C Transmission
+    std::array<SensorData, 2> getSHT30()
+    {
+        std::array<SensorData, 2> sensorData;
+        sensorData.fill(SensorData());
+
         MyWire.beginTransmission(0x44);
-        // Send measurement command
+        // Single shot, high repeatability, clock stretching.
         MyWire.write(0x2C);
         MyWire.write(0x06);
-        // Stop I2C transmission
         if (MyWire.endTransmission() != 0)
         {
             return sensorData;
@@ -491,30 +516,32 @@ namespace sensor
         // A high-repeatability measurement takes at most 15 ms.
         delay(20);
 
-        // Request 6 bytes of data
-        MyWire.requestFrom(0x44, 6);
-
-        // Read 6 bytes of data
-        // cTemp msb, cTemp lsb, cTemp crc, humidity msb, humidity lsb, humidity crc
-        for (int i = 0; i < 6; i++)
+        if (MyWire.requestFrom(0x44, 6) != 6)
         {
-            data[i] = MyWire.read();
-        };
-
-        if (MyWire.available() != 0)
-        {
+            Serial.println("SHT30: short read");
             return sensorData;
         }
+        uint8_t data[6];
+        for (uint8_t &value : data)
+        {
+            value = MyWire.read();
+        }
 
-        // Convert the data
-        // double cTemp = ((((data[0] * 256.0) + data[1]) * 175) / 65535.0) - 45;
-        // fTemp = (cTemp * 1.8) + 32;
-        double humidity = ((((data[3] * 256.0) + data[4]) * 100) / 65535.0);
-        sensorData[2].isValid = true;
-        sensorData[2].value = humidity;
-        sensorData[2].unit = "%";
-        sensorData[2].name = "Humidity";
-
+        double temperature = 0.0;
+        double humidity = 0.0;
+        if (!sht30::decode(data, temperature, humidity))
+        {
+            Serial.println("SHT30: bad CRC");
+            return sensorData;
+        }
+        sensorData[0].isValid = true;
+        sensorData[0].value = temperature;
+        sensorData[0].unit = "*C";
+        sensorData[0].name = "Temperature";
+        sensorData[1].isValid = true;
+        sensorData[1].value = humidity;
+        sensorData[1].unit = "%";
+        sensorData[1].name = "Humidity";
         return sensorData;
     }
 
@@ -804,8 +831,8 @@ namespace sensor
                 bmp_temp->printSensorDetails();
                 m_SensorTypes.insert(SensorType::bmp280);
                 m_Description = m_Description + "BMP280;";
-                m_SensorNames.push_back("Temperature");
-                m_SensorNames.push_back("Pressure");
+                addSensorName("Temperature");
+                addSensorName("Pressure");
             }
             else
             {
@@ -821,6 +848,8 @@ namespace sensor
             Serial.println("Sensor SHT30.");
             m_SensorTypes.insert(SensorType::sht30);
             m_Description = m_Description + "SHT30;";
+            addSensorName("Temperature");
+            addSensorName("Humidity");
 
 #endif
         }

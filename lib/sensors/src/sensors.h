@@ -46,6 +46,7 @@ namespace sensor
     std::array<SensorData, 3> getSCD30();
 #if USE_ALL_SENSORS
     std::array<SensorData, 3> getEnv();
+    std::array<SensorData, 2> getSHT30();
     std::array<SensorData, 3> getBME280();
     std::array<SensorData, 3> getMHZ19();
 #endif
