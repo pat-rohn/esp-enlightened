@@ -317,13 +317,8 @@ old IDs (`[B19]`, `BUGS M14`); those are in the archive at the end of this file.
 | ID | Where | Issue |
 | --- | --- | --- |
 | D2 | `src/webpage.cpp` | Decided: the API token is opt-in, and the wildcard CORS origin stays (reasoning at `addCorsHeaders()`). Listed so nobody takes it for an oversight. |
-| M10 | `lib/leds/src/ledstrip.cpp` `updateLEDs` | Change detection compares scaled against unscaled values, so it only skips correctly at factor 1.0. |
-| M12 | `button_inputs.cpp`, `handle_buttons.cpp` | A press arriving during a slow handler can be lost. Smaller now: a button 2 request takes at most 3 s. |
-| M16 | `windsensor.cpp` `getSpeed()` | Two calls within one millisecond divide by zero. Not reachable while `MeasureInterval` is at least 1 s. |
-| M20 | `lib/uplink/src/ts_mqtt.cpp` | A module-level client pointer is shared by all instances. Harmless with one instance. |
-| R21 | `src/main.cpp`, `lib/uplink` | Boot: the first name lookup right after WiFi joins failed on both SweetHome4 boots and costs up to 7 s before the first reading; seconds later it works. Cause unknown. Taking the first reading before the MQTT connect would hide it. |
-| R22 | `lib/lamp/src/sunrise_alarm.cpp` | Home Assistant is not told when a sunrise starts, or when it ends by itself. |
-| R23 | `src/main.cpp` `handleMQTT()` | `mqtt_events::poll()` runs only with `NumberOfLEDs > 0`, so a sensor-only MQTT node never services keepalive between publishes. |
+| M12 | `button_inputs.cpp` | The buttons are polled, so a press shorter than a blocked loop pass (at most about 8 s, normally far less) is missed. Left as it is: interrupts brought the phantom presses this polling fixed. |
+| R21 | `lib/uplink` | The first name lookup right after WiFi joins failed on both SweetHome4 boots measured; seconds later it works. Cause unknown. It no longer delays the first reading or the web server. |
 | R24 | `src/webpage.cpp` `/api/status` on ESP8266 | Reads the strip directly. Fine there: web callbacks never run alongside `loop()`. |
 
 ### Things a user should know
@@ -451,6 +446,22 @@ is at 97.5%, so little room is left there.
 
 Not flashed: the D1 mini, AnnaLight, DisplayTest, SweetHome1 and PaddyLight.
 
+## Follow-ups after P7 (2026-11-08)
+
+Section 9 worked through. The first reading and the web server now come before any
+network call, and the MQTT connect moved from `setup()` to the loop, which also sends
+the state after every new connection. Results:
+
+- **SweetHome4 (-91 dBm, one boot):** answers at 7 s uptime with a reading already
+  there, against the 12 to 17 s measured in P3, and meets the 10 s aimed for.
+- **flamelight:** `mqtt_light.py` (14 checks, now with a sunrise starting and ending)
+  and `api_contract.py --mutations` pass; `json/status` arrives 2 s after a restart;
+  `task_safety.py` for 2 minutes passes with no errors.
+- **Host tests:** 132, adding button debounce and arming with a fake pin.
+- **Not tested:** the keepalive on a node that publishes rarely. Health goes out every
+  minute anyway, so it rarely matters. M10 changes when pixels are re-sent only on the
+  startup animation, which is not visible from here.
+
 ## Checks left for you
 
 Not possible from here: no reachable device has these sensors or a pressable
@@ -482,6 +493,7 @@ button.
 - [ ] Button 2 still calls its URL.
 - [ ] The device page: sliders, modes, alarm test.
 - [ ] Colorful mode runs at the old speed.
+- [ ] The startup animation of a lamp still looks right.
 - [ ] Home Assistant shows the light as it is, after a change from the app and a
       sunrise stopped with the button (the MQTT messages themselves are checked).
 
@@ -555,7 +567,12 @@ Fixed since, by this review or the split workbook:
 | M7 | `triggerEvents()` never called | removed, `1402c34` |
 | M8 | `sensorOffsets` never populated | `9f74c7c` |
 | M9 | A 65,535-pixel strip without LEDs | `02b8b7a` |
+| M10 | `updateLEDs` comparing scaled against unscaled | follow-up commits |
 | M14, M15 | Alarm restarting in its minute, no state message after the button | `32afd0c`, `b0a5204` |
 | M17 | MH-Z19 version without a terminator | `6b936f0` |
+| M16 | Division by zero in `getSpeed()` | follow-up commits |
 | M18 | `getTimestamp()` using `millis()` as the fraction | P7 |
+| M20 | Shared module-level MQTT client | already gone: `m_Client` is a member |
+| R22 | No state message when a sunrise starts or ends | follow-up commits |
+| R23 | MQTT serviced only with LEDs | follow-up commits |
 | M19 | `m_IsOnline` not initialised | `922a0f0` |
