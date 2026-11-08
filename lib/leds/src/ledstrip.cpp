@@ -1,7 +1,9 @@
 #include "ledstrip.h"
 #include "domain/deadline.h"
 
-LedStrip::LedStrip(uint8_t pin, int nrOfPixels) : m_Pixels(nrOfPixels, pin, NEO_GRB + NEO_KHZ800),
+// NumberOfLEDs is -1 on a device without a strip. Adafruit_NeoPixel takes a
+// uint16_t, so -1 would ask it for 65,535 pixels.
+LedStrip::LedStrip(uint8_t pin, int nrOfPixels) : m_Pixels(max(0, nrOfPixels), pin, NEO_GRB + NEO_KHZ800),
                                                   m_PulseMode(),
                                                   m_FlameMode(),
                                                   m_ColorfulMode(),
@@ -19,7 +21,7 @@ LedStrip::LedStrip(uint8_t pin, int nrOfPixels) : m_Pixels(nrOfPixels, pin, NEO_
     m_Factor = 0.35;
     m_LEDMode = LEDModes::on;
     m_LedColor = LEDColor::white;
-    m_NrOfPixels = nrOfPixels;
+    m_NrOfPixels = max(0, nrOfPixels);
     m_UseAllLEDs = true;
     Serial.printf("LedStrip with pin %d (%d)\n", pin, nrOfPixels);
 }
