@@ -761,7 +761,8 @@ namespace sensor
             }
             Serial.print("Temperature: ");
             Serial.println(temp);
-            sensorData[counter].isValid = true;
+            // A disconnected probe reads -127; the sensor's range starts at -55.
+            sensorData[counter].isValid = temp >= -55.0F;
             sensorData[counter].value = temp;
             sensorData[counter].unit = "*C";
             sensorData[counter].name = "Temperature" + String(counter);

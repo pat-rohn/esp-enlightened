@@ -4,7 +4,7 @@
 #define CHIPINFO_H
 #include <Arduino.h>
 
-const String getChipInfo()
+inline const String getChipInfo()
 {
 #ifdef ESP32
     String chipInfo = "Chip: ";

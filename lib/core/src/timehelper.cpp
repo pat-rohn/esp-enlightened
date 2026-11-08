@@ -1,4 +1,5 @@
 #include "timehelper.h"
+#include <sys/time.h>
 #include <time.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -34,17 +35,16 @@ void CTimeHelper::startSync()
 
 String CTimeHelper::getTimestamp()
 {
-    time_t now;
+    struct timeval now;
     char strftime_buf[64];
     struct tm timeinfo;
 
-    time(&now);
-    gmtime_r(&now, &timeinfo);
-    unsigned long millisec = millis();
+    gettimeofday(&now, nullptr);
+    gmtime_r(&now.tv_sec, &timeinfo);
     strftime(strftime_buf, sizeof(strftime_buf), "%Y-%m-%dT%H:%M:%S.", &timeinfo);
     String timestamp = strftime_buf;
     char buf[10];
-    sprintf(buf, "%03lu", millisec % 1000);
+    sprintf(buf, "%03lu", static_cast<unsigned long>(now.tv_usec / 1000));
 
     timestamp += buf;
     timestamp += "Z";
