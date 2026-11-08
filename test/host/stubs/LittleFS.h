@@ -41,6 +41,7 @@ public:
 
   explicit operator bool() const { return state_ != nullptr; }
   bool isDirectory() const { return false; }
+  size_t size() const { return state_ == nullptr ? 0 : state_->content.size(); }
   int available() const
   {
     return state_ == nullptr ? 0 : static_cast<int>(state_->content.size() - state_->position);

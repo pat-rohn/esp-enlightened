@@ -851,3 +851,11 @@ void test_an_unreadable_stored_config_is_kept_before_defaults_replace_it()
   TEST_ASSERT_NOT_EQUAL(0, hostFiles.count(configman::kPathToConfig));
   TEST_ASSERT_NOT_EQUAL(std::string("<unreadable>"), std::string(storedSensorID().c_str()));
 }
+
+void test_reading_a_stored_file_returns_it_unchanged()
+{
+  resetStore();
+  const std::string content = "{\"SensorID\":\"Whole file, with \xC3\xA4 in it\"}";
+  hostFiles["/some.json"] = content;
+  TEST_ASSERT_EQUAL_STRING(content.c_str(), configstore::read("/some.json").c_str());
+}

@@ -78,6 +78,12 @@ public:
     return static_cast<int>(std::strtol(value_.c_str(), nullptr, 10));
   }
 
+  bool reserve(size_t size)
+  {
+    value_.reserve(size);
+    return true;
+  }
+
   String &operator+=(const String &other)
   {
     value_ += other.value_;

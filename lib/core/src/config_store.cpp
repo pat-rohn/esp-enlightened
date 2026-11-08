@@ -48,9 +48,10 @@ namespace configstore
         }
 
         String fileContent;
+        fileContent.reserve(file.size());
         while (file.available())
         {
-            fileContent += String(static_cast<char>(file.read()));
+            fileContent += static_cast<char>(file.read());
         }
         return fileContent;
     }
