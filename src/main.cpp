@@ -580,15 +580,24 @@ void setup()
 #if HAS_LAMP
 void handleMQTT()
 {
-  if (configman::getConfig().NumberOfLEDs > 0 && mqtt_events::poll())
+  LightCommand command;
+  if (configman::getConfig().NumberOfLEDs > 0 && mqtt_events::poll(command))
   {
-    std::array<uint8_t, 3> c = mqtt_events::getRGB();
-    ledStrip->setColor(c[0], c[1], c[2]);
+    if (command.hasColor)
+    {
+      ledStrip->setColor(command.red, command.green, command.blue);
+    }
+    if (command.hasState)
+    {
+      ledStrip->m_LEDMode = command.on ? LedStrip::LEDModes::on : LedStrip::LEDModes::off;
+    }
+    if (command.hasBrightness)
+    {
+      ledStrip->m_Factor = command.brightness / 100.0;
+    }
     ledStrip->m_Owner = LedStrip::LEDOwner::mqtt;
-    ledStrip->m_LEDMode = mqtt_events::getIsOn() ? LedStrip::LEDModes::on : LedStrip::LEDModes::off;
-    ledStrip->m_Factor = mqtt_events::getBrightness() / 100.0;
     ledStrip->applyModeAndColor();
-    mqtt_events::sendStateTopic(c, ledStrip->m_LEDMode == LedStrip::LEDModes::on, ledStrip->m_Factor);
+    mqtt_events::sendStateTopic(ledStrip->getColor(), ledStrip->m_LEDMode == LedStrip::LEDModes::on, ledStrip->m_Factor);
   }
 }
 #endif

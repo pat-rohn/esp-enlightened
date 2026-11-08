@@ -197,6 +197,10 @@ void test_co2_replug_skips_air_that_is_not_fresh();
 void test_co2_replug_decides_once();
 void test_co2_reference_has_limits();
 void test_co2_request_needs_a_ready_sensor();
+void test_a_light_command_reads_every_field();
+void test_a_partial_light_command_leaves_the_rest_alone();
+void test_light_command_numbers_are_clamped();
+void test_a_bad_light_command_is_ignored();
 void test_cached_values_are_copied_and_aged();
 void test_web_task_reads_while_loop_replaces_config_and_readings();
 
@@ -324,6 +328,10 @@ int main()
   RUN_TEST(test_co2_replug_decides_once);
   RUN_TEST(test_co2_reference_has_limits);
   RUN_TEST(test_co2_request_needs_a_ready_sensor);
+  RUN_TEST(test_a_light_command_reads_every_field);
+  RUN_TEST(test_a_partial_light_command_leaves_the_rest_alone);
+  RUN_TEST(test_light_command_numbers_are_clamped);
+  RUN_TEST(test_a_bad_light_command_is_ignored);
   RUN_TEST(test_cached_values_are_copied_and_aged);
   RUN_TEST(test_web_task_reads_while_loop_replaces_config_and_readings);
   return UNITY_END();
