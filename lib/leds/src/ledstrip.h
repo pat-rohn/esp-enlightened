@@ -137,7 +137,8 @@ public:
 
 private:
     void updateLEDs(bool doImmediate, bool ignoreOnNothingChanged = false);
-    void colorfulMode();
+    // Returns how long to wait, varying the speed of the animation.
+    int colorfulMode();
     void campfireMode();
     void pulseMode();
     void sunriseMode();
