@@ -5,6 +5,7 @@
 #include <Arduino.h>
 #include "ArduinoMqttClient.h"
 #include <array>
+#include "domain/light_command.h"
 
 #ifdef ESP8266
 #include <ESP8266WiFi.h>
@@ -33,12 +34,10 @@ Light JSON Topic used for Home Assistant:
 
     void setup(MqttClient *mqttClient, const String topic);
     void subscribe();
-    bool poll();
+    // True when a command arrived.
+    bool poll(LightCommand &received);
     void onMqttMessage(int messageSize);
     void sendStateTopic(std::array<uint8_t, 3> colors, bool on, double factor);
-    std::array<uint8_t,3> getRGB();
-    double getBrightness();
-    bool getIsOn();
 }
 
 #endif
