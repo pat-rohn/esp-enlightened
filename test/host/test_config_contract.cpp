@@ -175,6 +175,13 @@ void test_a_resolved_host_is_looked_up_once();
 void test_a_failed_lookup_waits_for_its_backoff();
 void test_a_failed_connection_looks_the_host_up_again();
 void test_another_host_is_not_held_back_by_an_earlier_failure();
+void test_a_light_request_answers_the_complete_requested_state();
+void test_partial_light_requests_merge_before_loop_applies_them();
+void test_a_refused_light_request_changes_nothing_and_says_why();
+void test_a_message_with_quotes_stays_valid_json();
+void test_a_read_shows_a_waiting_request_and_not_the_old_state();
+void test_brightness_rounds_so_a_requested_value_reads_back_the_same();
+void test_web_task_requests_light_while_loop_applies_and_publishes();
 void test_cached_values_are_copied_and_aged();
 void test_web_task_reads_while_loop_replaces_config_and_readings();
 
@@ -280,6 +287,13 @@ int main()
   RUN_TEST(test_a_failed_lookup_waits_for_its_backoff);
   RUN_TEST(test_a_failed_connection_looks_the_host_up_again);
   RUN_TEST(test_another_host_is_not_held_back_by_an_earlier_failure);
+  RUN_TEST(test_a_light_request_answers_the_complete_requested_state);
+  RUN_TEST(test_partial_light_requests_merge_before_loop_applies_them);
+  RUN_TEST(test_a_refused_light_request_changes_nothing_and_says_why);
+  RUN_TEST(test_a_message_with_quotes_stays_valid_json);
+  RUN_TEST(test_a_read_shows_a_waiting_request_and_not_the_old_state);
+  RUN_TEST(test_brightness_rounds_so_a_requested_value_reads_back_the_same);
+  RUN_TEST(test_web_task_requests_light_while_loop_applies_and_publishes);
   RUN_TEST(test_cached_values_are_copied_and_aged);
   RUN_TEST(test_web_task_reads_while_loop_replaces_config_and_readings);
   return UNITY_END();

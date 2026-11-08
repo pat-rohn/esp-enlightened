@@ -296,7 +296,7 @@ namespace webpage
                     return;
                   }
                   String answer;
-                  if (!m_LedService->apply(input, answer))
+                  if (!m_LedService->request(input, answer))
                   {
                     sendJson(request, 400, answer);
                     return;
@@ -369,7 +369,7 @@ namespace webpage
                     seconds = requested;
                   }
 
-                  m_SunriseAlarm->startTest(seconds);
+                  m_SunriseAlarm->requestTest(seconds);
                   JsonDocument doc;
                   doc["Message"] = "Sunrise test started";
                   doc["DurationSeconds"] = seconds;
@@ -461,6 +461,18 @@ namespace webpage
                   // rather than inferring it; see LedStrip::LEDOwner.
                   JsonObject light = doc["Light"].to<JsonObject>();
                   light["HasStrip"] = hasStrip;
+#if HAS_LAMP
+                  if (m_LedService != nullptr)
+                  {
+                    const LightValues values = m_LedService->current();
+                    light["Red"] = values.red;
+                    light["Green"] = values.green;
+                    light["Blue"] = values.blue;
+                    light["Brightness"] = brightnessPercent(values.brightness);
+                    light["Mode"] = values.mode;
+                    light["Owner"] = values.owner;
+                  }
+#else
                   if (m_LedStrip != nullptr)
                   {
                     LedStrip *strip = m_LedStrip;
@@ -472,12 +484,13 @@ namespace webpage
                     light["Mode"] = int(strip->m_LEDMode);
                     light["Owner"] = LedStrip::ownerName(strip->m_Owner);
                   }
+#endif
 
                   JsonObject alarm = doc["Alarm"].to<JsonObject>();
                   alarm["IsActivated"] = alarmActivated;
 #if HAS_LAMP
                   alarm["IsRunning"] =
-                      m_SunriseAlarm != nullptr && m_SunriseAlarm->isRunning();
+                      m_SunriseAlarm != nullptr && m_SunriseAlarm->isRunningOrRequested();
 #else
                   alarm["IsRunning"] = false;
 #endif

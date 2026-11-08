@@ -267,6 +267,13 @@ def check_partial_light(base_url: str, token: str | None,
             raise ContractFailure(
                 f"partial POST /api/led: {channel} changed from "
                 f"{light[channel]!r} to {stored[channel]!r}")
+    # The device applies a light request on its next loop pass; a read straight
+    # after the answer must already show it.
+    status = response_json(request(base_url, "/api/status", token=token), "GET /api/status")
+    if status["Light"]["Brightness"] != light["Brightness"]:
+        raise ContractFailure(
+            f"GET /api/status after POST /api/led: Brightness is "
+            f"{status['Light']['Brightness']!r}, expected {light['Brightness']!r}")
 
 
 def oversized_body_survives(base_url: str) -> None:

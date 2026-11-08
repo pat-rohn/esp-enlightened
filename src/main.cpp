@@ -623,6 +623,10 @@ void checkWebpageTriggers()
     ESP.restart();
   }
 #if HAS_LAMP
+  if (sunriseAlarm != nullptr)
+  {
+    sunriseAlarm->startRequestedTest();
+  }
   if (runtimeCommands.buttonPressed1.load())
   {
     Serial.println("----------------------------- BUTTON1 PRESSED -----------------------------\n\n");
@@ -675,6 +679,7 @@ void loop()
   checkWebpageTriggers();
 #if HAS_LAMP
   handleMQTT();
+  ledService->update();
 #endif
 
   if (millis() - lastLoopTime < nextInterval)

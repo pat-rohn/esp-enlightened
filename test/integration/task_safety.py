@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Web task against loop() on a running device: reads /api/status and
 /api/config in parallel while the config is saved and the sensor cache replaced
-every second or two. Fails if the device restarts or stops answering.
+every second or two. On a lamp also changes the light and starts short alarm
+tests, so the strip is animated while it runs. Fails if the device restarts.
 
 Usage: task_safety.py http://<device> [seconds]
-Changes MeasureInterval and sets it back."""
+Changes MeasureInterval and the light, and sets them back."""
 import json, sys, threading, time, urllib.request
 
 BASE = sys.argv[1]
@@ -36,8 +37,31 @@ def reader(path):
         with lock:
             counts[key] += 1
 
+def lighter():
+    tick = 0
+    while not stop:
+        tick += 1
+        try:
+            # Colorful (3), campfire (2) and pulse (5) keep loop() pushing pixels.
+            req("/api/led", "POST", {"Mode": (3, 2, 5)[tick % 3], "Red": tick % 256,
+                                     "Green": 40, "Blue": 80, "Brightness": 5 + tick % 20},
+                timeout=5)
+            if tick % 60 == 0:
+                req("/api/alarm/test?seconds=3", "POST", {}, timeout=5)
+            key = "lights"
+        except Exception:
+            key = "light_errors"
+        with lock:
+            counts[key] += 1
+        time.sleep(0.5)
+
 threads = [threading.Thread(target=reader, args=(p,), daemon=True)
            for p in ("/api/status", "/api/status", "/api/config")]
+has_lamp = "lamp" in start["Features"] and start["Light"]["HasStrip"]
+original_light = {k: start["Light"][k] for k in ("Mode", "Red", "Green", "Blue", "Brightness")} if has_lamp else None
+if has_lamp:
+    counts.update(lights=0, light_errors=0)
+    threads.append(threading.Thread(target=lighter, daemon=True))
 for t in threads:
     t.start()
 
@@ -74,6 +98,8 @@ finally:
     for _ in range(5):
         try:
             req("/api/config", "PUT", {"MeasureInterval": original})
+            if has_lamp:
+                req("/api/led", "POST", original_light)
             break
         except Exception:
             time.sleep(2)

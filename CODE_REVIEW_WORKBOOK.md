@@ -169,6 +169,11 @@ day and minute it last fired; fire once.
 
 The early `return` in `handleButton1()` skips `sendStateTopic()`.
 
+### R20 `Owner` stays `sunrise` after a sunrise ends
+
+`stopSunrise()` turns the strip off but leaves `m_Owner`, so `/api/status`
+reports `sunrise` until the next write. Seen on flamelight after an alarm test.
+
 ### R15 `handleButton1()` repeats the same block five times
 
 Each level sets mode, level, factor, colour, owner and applies. One
@@ -335,12 +340,29 @@ weak WiFi) where it matters.
         7200 s answer 400 with the field name, a 5000-byte body answers 413,
         and a full config (1960 bytes) goes through GET then PUT unchanged.
       - **SweetHome4 (no LEDs):** boots and measures; see M9 for the heap.
-- [ ] **P3 Loop blocking, then R3 (R5 to R10, R3):** I2C scan delays, MQTT
-      connect timeout, name lookup, `CallEvent`, colorful mode, `getEnv()`.
-      Device check: SweetHome4 boot to first reading under 10 s. Then light
-      and alarm-test requests staged for `loop()`, checked with a status/light
-      hammer for 10 minutes, `api_contract.py` and `check_page.py`.
-- [ ] **P4 Alarm and buttons (R14, M14, M15, R15):** with host tests for
+- [x] **P3 Loop blocking, then R3 (R5 to R10, R3).** Results on 2026-11-08:
+      - **R5 to R7, SweetHome4:** the sensor search no longer shows in the
+        boot log. Boot to first reading took 12 to 17 s, not the 10 s aimed
+        for: at -90 dBm WiFi alone took up to 10 s, and the first lookup right
+        after joining failed in both boots (up to 7 s). Before: about 13 s more
+        (the 5.6 s scan and a second failed lookup), and an MQTT connect that
+        could block 30 s.
+      - **HTTP by IP:** `init-device` and health answered 200 by go-iotedge,
+        with registration retried a minute after the failed boot lookup.
+      - **R3, flamelight (10 min, `task_safety.py`):** animated modes, 1086
+        light requests, about 18 alarm tests, 193 saves, 38,155 reads: no error
+        and no restart. Heap min 187,948, back to 219,508. Light restored.
+      - **R3, other checks:** `api_contract.py --mutations --commands` passes,
+        including a read straight after a write. ThreadSanitizer on the hand-off
+        gives 0 races, and 5 with the lock disabled.
+      - **Not tested:** R10 (no BMP280 + SHT30 device at hand), R8 and real
+        buttons, the MQTT state topic after a web request, colorful mode's speed
+        by eye, and the device page in a browser. `test/web/check_page.py`
+        passes, but it only checks the page statically.
+      - **One scare:** connection refused about 5 s after a test run. It did not
+        recur in the hammer. Probably the `/restart` that ends
+        `api_contract.py --commands`, handled late; not proven.
+- [ ] **P4 Alarm and buttons (R14, M14, M15, R15, R20):** with host tests for
       the scheduling.
 - [ ] **P5 Sensors (B22/R16, B11, B14, B18, B23/B24, M17, R17):** SCD30
       calibration first (data quality on SweetHome1): replug power-on only
