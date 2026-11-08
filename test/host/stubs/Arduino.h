@@ -53,6 +53,7 @@ public:
   // requiresRestart() compares stored strings field by field, so the stub
   // needs real equality rather than falling back to pointer comparison.
   bool operator==(const String &other) const { return value_ == other.value_; }
+  bool operator<(const String &other) const { return value_ < other.value_; }
   bool operator!=(const String &other) const { return value_ != other.value_; }
 
   size_t length() const { return value_.length(); }

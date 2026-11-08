@@ -4,6 +4,14 @@
 namespace configman
 {
     Configuration config = Configuration();
+    TaskMutex configMutex;
+
+    // Every assignment of config goes through here, from loop().
+    void replaceConfig(const Configuration &next)
+    {
+        TaskLock lock(configMutex);
+        config = next;
+    }
 
     // Handoff slot for config updates coming from the async web server task.
     // Web handlers stage a validated copy here; only loop() (applyStagedConfig)
@@ -11,24 +19,11 @@ namespace configman
     // see the config mutate under them.
     Configuration *stagedConfig = nullptr;
 
-#ifdef ESP32
-    portMUX_TYPE stagedConfigLock = portMUX_INITIALIZER_UNLOCKED;
-#endif
-
     Configuration *exchangeStagedConfig(Configuration *replacement)
     {
-#ifdef ESP32
-        portENTER_CRITICAL(&stagedConfigLock);
-#elif defined(ESP8266)
-        noInterrupts();
-#endif
+        TaskLock lock(configMutex);
         Configuration *previous = stagedConfig;
         stagedConfig = replacement;
-#ifdef ESP32
-        portEXIT_CRITICAL(&stagedConfigLock);
-#elif defined(ESP8266)
-        interrupts();
-#endif
         return previous;
     }
 
@@ -69,7 +64,7 @@ namespace configman
 
     void setConfig(Configuration newConfig)
     {
-        config = newConfig;
+        replaceConfig(newConfig);
     }
 
     Configuration readConfig()
@@ -101,7 +96,7 @@ namespace configman
                 return Configuration();
             }
         }
-        config = res.second;
+        replaceConfig(res.second);
         return getConfig();
     }
 
@@ -132,7 +127,7 @@ namespace configman
     bool saveConfig(const Configuration *newConfig)
     {
         Serial.println("Save config.");
-        config = Configuration(newConfig);
+        replaceConfig(Configuration(newConfig));
         return persist(newConfig);
     }
 
@@ -140,16 +135,21 @@ namespace configman
                      bool *restartRequired)
     {
         Serial.println("Stage config.");
-        auto res = deserializeConfig(
-            configStr, configuration::ParseMode::Strict, error);
+        std::pair<bool, Configuration> res;
+        {
+            // Parsed on top of the current config, which loop() may be replacing.
+            TaskLock lock(configMutex);
+            res = deserializeConfig(
+                configStr, configuration::ParseMode::Strict, error);
+            if (res.first && restartRequired != nullptr)
+            {
+                *restartRequired = configuration::requiresRestart(config, res.second);
+            }
+        }
         if (!res.first)
         {
             Serial.print("Invalid config.");
             return false;
-        }
-        if (restartRequired != nullptr)
-        {
-            *restartRequired = configuration::requiresRestart(config, res.second);
         }
         if (serialized != nullptr)
         {
@@ -189,25 +189,15 @@ namespace configman
             Serial.println("Config could not be saved; applied until the next restart");
         }
         failedApplies = 0;
-        config = *pending;
+        replaceConfig(*pending);
         delete pending;
         return true;
     }
 
     bool hasStagedConfig()
     {
-#ifdef ESP32
-        portENTER_CRITICAL(&stagedConfigLock);
-#elif defined(ESP8266)
-        noInterrupts();
-#endif
-        const bool pending = stagedConfig != nullptr;
-#ifdef ESP32
-        portEXIT_CRITICAL(&stagedConfigLock);
-#elif defined(ESP8266)
-        interrupts();
-#endif
-        return pending;
+        TaskLock lock(configMutex);
+        return stagedConfig != nullptr;
     }
 
     std::pair<bool, Configuration> deserializeConfig(

@@ -1,4 +1,5 @@
 #include "readings.h"
+#include "task_lock.h"
 
 namespace sensor
 {
@@ -7,11 +8,16 @@ namespace sensor
         std::map<String, SensorData> cachedValues;
         unsigned long cachedAt = 0;
         bool hasCachedValues = false;
+        TaskMutex cacheMutex;
     }
 
     void cacheValues(const std::map<String, SensorData> &values)
     {
-        cachedValues = values;
+        // Copy and free outside the lock, so a web request waits for a swap
+        // and nothing else.
+        std::map<String, SensorData> fresh = values;
+        TaskLock lock(cacheMutex);
+        cachedValues.swap(fresh);
         cachedAt = millis();
         hasCachedValues = true;
     }
@@ -21,8 +27,15 @@ namespace sensor
         return cachedValues;
     }
 
+    std::map<String, SensorData> copyCachedValues()
+    {
+        TaskLock lock(cacheMutex);
+        return cachedValues;
+    }
+
     long getCachedValuesAgeSeconds()
     {
+        TaskLock lock(cacheMutex);
         if (!hasCachedValues)
         {
             return -1;
