@@ -91,8 +91,9 @@ namespace ts_mqtt
                 }
             }
         }
-        const bool httpReported = CTimeseries::reportHealth(health);
-        return mqttReported || httpReported;
+        // HTTP only as the fallback: it blocks the loop for up to 3 s, and the
+        // server would do the same work twice.
+        return mqttReported || CTimeseries::reportHealth(health);
     }
 
     void CTimeseriesMQTT::publishMeasurementDiscovery(const String &metric)
