@@ -191,7 +191,6 @@ namespace sensor
                     delay(100);
                     initI2CSensor(i);
                 }
-                delay(50);
             }
         }
 
