@@ -107,9 +107,11 @@ void LedStrip::updateLEDs(bool allAtOnce, bool ignoreOnNothingChanged /*false*/)
     }
     if (allAtOnce)
     {
-        if (m_OldCurrentColor.at(0) == int(double(m_CurrentColor.at(0)) * m_Factor) &&
-            m_OldCurrentColor.at(1) == int(double(m_CurrentColor.at(1)) * m_Factor) &&
-            m_OldCurrentColor.at(2) == int(double(m_CurrentColor.at(2)) * m_Factor))
+        const std::array<uint8_t, 3> shown = {
+            static_cast<uint8_t>(m_CurrentColor.at(0) * m_Factor),
+            static_cast<uint8_t>(m_CurrentColor.at(1) * m_Factor),
+            static_cast<uint8_t>(m_CurrentColor.at(2) * m_Factor)};
+        if (m_OldCurrentColor == shown)
         {
             if (!ignoreOnNothingChanged)
             {
@@ -122,9 +124,7 @@ void LedStrip::updateLEDs(bool allAtOnce, bool ignoreOnNothingChanged /*false*/)
         else
         {
             // Serial.printf("show: %d", int(m_CurrentColor.size()));
-            m_OldCurrentColor.at(0) = m_CurrentColor.at(0);
-            m_OldCurrentColor.at(1) = m_CurrentColor.at(1);
-            m_OldCurrentColor.at(2) = m_CurrentColor.at(2);
+            m_OldCurrentColor = shown;
 
             m_Pixels.show();
         }
