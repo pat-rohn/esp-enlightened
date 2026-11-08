@@ -7,8 +7,8 @@ low-risk refactoring path for the firmware. This workbook began as
 planning-only; its Phase 0 stabilization work is now implemented while the
 remaining phases continue to guide implementation.
 
-This workbook is a companion to [DESGIN.md](DESGIN.md) (architecture
-decisions and improvement roadmap) and [BUGS.md](BUGS.md) (concrete
+This workbook is a companion to [DESIGN.md](DESIGN.md) (architecture
+decisions and improvement roadmap) and [CODE_REVIEW_WORKBOOK.md](CODE_REVIEW_WORKBOOK.md) (concrete
 defects). Where a planned step here depends on fixing a specific bug or
 follows a specific roadmap phase from those documents, the ID/phase is
 cited in brackets, e.g. `[D2]`, `[DESIGN P2]`.
@@ -122,7 +122,7 @@ reference, not as a runtime dependency:
   `[D5]`; the interface preserves a blank secret field on save.
 - The page needs a lightweight token-entry affordance (a single password-style
   field, retained only locally and sent as `X-Authorization`) rather than a
-  full login flow, matching the pre-shared-token approach in `DESGIN.md [P2]`.
+  full login flow, matching the pre-shared-token approach in `DESIGN.md [P2]`.
 
 
 ### Information Architecture
@@ -199,14 +199,14 @@ Even while embedded, source should be authored as separate UI files and bundled
 by a PlatformIO pre-build step into a generated header. Generated output should
 not be hand-edited. This keeps the firmware C++ readable and allows isolated UI
 syntax checks. Because ESP8266 targets are already flash/RAM constrained
-(`DESGIN.md` decision 1: ~15 libraries always compiled in), add a binary-size
+(`DESIGN.md` decision 1: ~15 libraries always compiled in), add a binary-size
 check to CI/build once the generated header exists, rather than discovering an
 overflow only when flashing a device.
 
 ## Target Firmware Structure
 
 The objective is clearer ownership, not a wholesale framework rewrite. This
-structure is this workbook's concrete proposal for `DESGIN.md`'s **P1 —
+structure is this workbook's concrete proposal for `DESIGN.md`'s **P1 —
 Ownership and concurrency model** roadmap item, and directly replaces decision
 7's "recreate-the-world" pattern (`configureDevice()` deleting and
 re-creating all singletons with raw `new`/`delete`, the source of the `webPage`
@@ -265,13 +265,13 @@ global configuration directly.
 
 Each step is independently buildable and should preserve endpoints and
 configuration serialization unless a migration is explicitly introduced. This
-sequence follows `DESGIN.md`'s roadmap ordering: bug stabilization (P0) before
+sequence follows `DESIGN.md`'s roadmap ordering: bug stabilization (P0) before
 ownership work (P1), security (P2) as a hard gate before exposing a nicer UI,
 and only then the new interface itself.
 
 0. **Fix the bugs this interface would otherwise inherit or make worse**
-   *(maps to `DESGIN.md [P0]`/`[P2]`; do this before or alongside step 1, not
-   after)* — **done**, see `BUGS.md`'s archive table for resolution notes.
+   *(maps to `DESIGN.md [P0]`/`[P2]`; do this before or alongside step 1, not
+   after)* — **done**, see the archive table in `CODE_REVIEW_WORKBOOK.md` for resolution notes.
    - Security, because a friendlier UI increases exposure: add the
      pre-shared-token check (`X-Authorization`, HTTP 401 otherwise) on
      mutating endpoints and drop wildcard CORS on them `[D2]`; redact the
@@ -288,7 +288,7 @@ and only then the new interface itself.
      persistence still writes real values; `deserializeConfig()` treats a
      blank incoming secret as "keep the previous value" so a redacted
      GET-then-PUT round trip doesn't wipe the password. **CORS wildcard on
-     mutating endpoints was intentionally left as-is** — see `BUGS.md` D2 —
+     mutating endpoints was intentionally left as-is** — see D2 in `CODE_REVIEW_WORKBOOK.md` —
      and remains a required security follow-up before the browser UI is
      considered hardened.
    - Setup-mode correctness the UI depends on: fix AP addressing to use
@@ -304,7 +304,7 @@ and only then the new interface itself.
      sunrise start time on `Mode: 4` `[B19]`. — done for both; note B19's
      fix closes the uninitialized-read UB but not the separate issue that an
      API-triggered sunrise is inert while `AlarmSettings.IsActivated` is
-     true (documented as a caveat in `BUGS.md`, not in scope here).
+     true (documented as a caveat in `CODE_REVIEW_WORKBOOK.md`, not in scope here).
    - Not required to unblock the UI, but cheap to fold into the same pass
      since it touches the same file: the legacy `/get` endpoint's
      unauthenticated GET-based config submit `[M5]` should be retired once

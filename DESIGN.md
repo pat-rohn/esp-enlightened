@@ -1,6 +1,6 @@
 # esp-multi — Design Decisions & Improvement Roadmap
 
-Companion to [BUGS.md](BUGS.md) (concrete defects). This document records the
+Companion to [CODE_REVIEW_WORKBOOK.md](CODE_REVIEW_WORKBOOK.md) (concrete defects). This document records the
 architectural decisions the codebase embodies, their trade-offs, and a prioritized plan
 for improving the project as a whole.
 
@@ -113,7 +113,7 @@ boot loop. Decision taken: **PSRAM stays off** in the default env; documented in
 
 ## Improvement roadmap
 
-Ordered by value-for-effort. BUGS.md IDs in brackets.
+Ordered by value-for-effort. Bug IDs in brackets.
 
 ### P0 — Stabilize (bug-fix pass, no redesign)
 1. Fix the three criticals: config data race [C7], offline null-deref [C8], SCD30 boot

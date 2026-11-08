@@ -20,7 +20,7 @@ Paired documents:
   contract.**
 - [WEB_INTERFACE_WORKBOOK.md](WEB_INTERFACE_WORKBOOK.md) — the configuration
   interface that exists today, and the refactoring backlog.
-- [DESGIN.md](DESGIN.md), [BUGS.md](BUGS.md) — cited as `[D*]`, `[M*]`, `[F*]`.
+- [DESIGN.md](DESIGN.md), [CODE_REVIEW_WORKBOOK.md](CODE_REVIEW_WORKBOOK.md) — cited as `[D*]`, `[M*]`, `[F*]`.
 
 ## Decisions That Change
 
@@ -351,7 +351,7 @@ correct across a Sunday boundary.
    a gate; if `platformio-examples.ini` still builds, good, but it does not
    block.
 3. Record the gzipped asset size for reference.
-4. Update `README.md`, `DESGIN.md`'s endpoint list, and mark
+4. Update `README.md`, `DESIGN.md`'s endpoint list, and mark
    `WEB_INTERFACE_WORKBOOK.md` Decision 4 superseded.
 
 ## Landing Sequence

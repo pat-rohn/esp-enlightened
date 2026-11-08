@@ -198,8 +198,8 @@ New:
 
 - **R17** SCD30 and SCD40 drop temperatures at or below 0 °C
   (`temperature > 0`), so an outdoor node loses winter readings.
-- **R18** `B13` (DS18B20 −127 °C) could not be confirmed in the current
-  `one_wire.h`; check it with a disconnected probe.
+- **R18 / B13** A disconnected DS18B20 reads −127 °C and was marked valid; it is
+  now invalid below −55 °C (P7). Check it with a disconnected probe.
 
 ### B22 / R16 SCD30 calibration: evaluation
 
@@ -280,6 +280,9 @@ withdrawn: no source found for it.
 
 ## 7. Dead code and small cleanups
 
+All done in P7, except that `setConfig()` stays (the host tests use it) and the
+time zone stays fixed.
+
 | Item | Where |
 | --- | --- |
 | `applyColorSmoothly()`, `showError()` (M11), `m_LedColor` | `lib/leds/src/ledstrip.cpp` |
@@ -306,13 +309,46 @@ Not tested, and worth it because the logic is pure:
 - `mqtt_events::onMqttMessage()` parsing (B20, B21);
 - the config ranges from R12.
 
-## 9. `BUGS.md` housekeeping
+## 9. What is still open
 
-Fixed since July, to move to its archive: B4 (all additive deadlines are
-compared with `deadlineReached()` or a signed difference), B8 (`9f74c7c`),
-B12 (`e3a9a73`), B16 (`2df7c58`), B17 (`initTime()` removed, `64cae73`),
-D6 (`669fe57`), M8 (`9f74c7c`), M19 (`m_IsOnline` initialised,
-`922a0f0`). M5 is gone with the old embedded page.
+The list replacing `BUGS.md`. Code comments and older workbooks still cite the
+old IDs (`[B19]`, `BUGS M14`); those are in the archive at the end of this file.
+
+| ID | Where | Issue |
+| --- | --- | --- |
+| D2 | `src/webpage.cpp` | Decided: the API token is opt-in, and the wildcard CORS origin stays (reasoning at `addCorsHeaders()`). Listed so nobody takes it for an oversight. |
+| M10 | `lib/leds/src/ledstrip.cpp` `updateLEDs` | Change detection compares scaled against unscaled values, so it only skips correctly at factor 1.0. |
+| M12 | `button_inputs.cpp`, `handle_buttons.cpp` | A press arriving during a slow handler can be lost. Smaller now: a button 2 request takes at most 3 s. |
+| M16 | `windsensor.cpp` `getSpeed()` | Two calls within one millisecond divide by zero. Not reachable while `MeasureInterval` is at least 1 s. |
+| M20 | `lib/uplink/src/ts_mqtt.cpp` | A module-level client pointer is shared by all instances. Harmless with one instance. |
+| R21 | `src/main.cpp`, `lib/uplink` | Boot: the first name lookup right after WiFi joins failed on both SweetHome4 boots and costs up to 7 s before the first reading; seconds later it works. Cause unknown. Taking the first reading before the MQTT connect would hide it. |
+| R22 | `lib/lamp/src/sunrise_alarm.cpp` | Home Assistant is not told when a sunrise starts, or when it ends by itself. |
+| R23 | `src/main.cpp` `handleMQTT()` | `mqtt_events::poll()` runs only with `NumberOfLEDs > 0`, so a sensor-only MQTT node never services keepalive between publishes. |
+| R24 | `src/webpage.cpp` `/api/status` on ESP8266 | Reads the strip directly. Fine there: web callbacks never run alongside `loop()`. |
+
+### Things a user should know
+
+These were "caveats" in `BUGS.md`; the ones later fixed are dropped.
+
+- **Deep sleep:** a node stays awake `BufferedValues x MeasureInterval` per wake,
+  since RAM resets; set `BufferedValues` to 1 on battery. Offline mode with sensors
+  and `DeepSleepTime > 0` makes the access point disappear.
+- **Config:** only some settings apply live; the answer's `RestartRequired` says
+  when not. `WiFi.persistent(true)` keeps credentials in flash/NVS, so they survive
+  a reset done through `config.json` alone.
+- **MQTT:** light control needs `UseMQTT`, which also moves the timeseries to MQTT:
+  no HTTP timeseries with MQTT light control. Set `brightness_scale: 100` in Home
+  Assistant; without it brightness is clamped at 100.
+- **Sensors:** with an SCD40 present no other I2C sensor is scanned. Rain and wind
+  counters reset on read, so a second consumer of `getValues()` would corrupt them;
+  `windsensor::getClicks()` is cumulative while `watersensor::getClicks()` is a
+  delta. SCD30 CO2 below 400 is reported as 400.
+- **LED and buttons:** during an alarm the sunrise moves at the loop's 500 ms cadence.
+  Sensor-driven and API-selected pulse use different parameters. Button 1: presses
+  over 5 s apart toggle off, within 5 s they step low, medium, high, off. Buttons use
+  `INPUT` with no internal pull, so they need an external resistor. On ESP32-S3 R8
+  modules GPIO 33-37 conflict with octal PSRAM. `POST /api/led` with `Mode: 4` is
+  inert while a schedule is active.
 
 ## Phases
 
@@ -398,9 +434,22 @@ weak WiFi) where it matters.
       - **R19:** health reaches the broker every minute from flamelight and
         SweetHome4, and SweetHome4 sent no HTTP health post in over 2 minutes.
       - **Not tested:** Home Assistant itself.
-- [ ] **P7 Cleanup (section 7) and `BUGS.md`:** fold its open items into this
-      workbook so there is one list, then remove `BUGS.md` and update what
-      refers to it.
+- [x] **P7 Cleanup (section 7) and `BUGS.md`:** dead code gone (about 110 lines),
+      B13, M3 and M18 fixed, `DESGIN.md` renamed `DESIGN.md`, and `BUGS.md` folded
+      into section 9 and the archive below. Final regression on 2026-11-08:
+      see "Final check" below.
+
+## Final check (2026-11-08, flamelight, all phases)
+
+`api_contract.py --mutations`, `check_page.py`, `mqtt_light.py` (12 checks),
+`alarm_stop.py`, `config_save.py` (30 saves under load, 3 restart cycles) and
+`task_safety.py` for 5 minutes (96 saves, 18,556 reads, 538 light requests) all
+pass, with no read errors. Heap min 186,956, back to 219,984. Light, alarm schedule
+and `MeasureInterval` are as they were. SweetHome4 has the same firmware and keeps
+measuring. Host tests 127, app tests 158. All four boards build; the Feather's flash
+is at 97.5%, so little room is left there.
+
+Not flashed: the D1 mini, AnnaLight, DisplayTest, SweetHome1 and PaddyLight.
 
 ## Checks left for you
 
@@ -420,12 +469,12 @@ button.
       first 2 minutes, then asks before calibrating. Only try this in fresh air.
 - [ ] **BME280:** pressure about 1013, not 101300. Stored history stays 100 times
       higher, so the graph jumps at the update.
-- [ ] **SHT30 alone, and BMP280 + SHT30:** temperature and humidity appear (the
-      latter keeps the BMP280's temperature, and readings arrive within 20 ms of
-      asking instead of 550 ms).
+- [ ] **SHT30 alone, and BMP280 + SHT30:** temperature and humidity appear. The
+      pair keeps the BMP280's temperature.
 - [ ] **Rain and wind sensors:** clicks count, no crash during a config save; the
       wind peak looks sensible.
 - [ ] **MH-Z19:** the version prints cleanly in the serial log.
+- [ ] **DS18B20:** unplug a probe: its temperature disappears instead of -127.
 - [ ] **Campfire on a strip over 256 LEDs**, if you have one.
 
 **P3 and P4, lamp**
@@ -446,3 +495,67 @@ button.
 5. **`BUGS.md`:** fold into this workbook in P7.
 6. **SCD30 guard:** skip a replug calibration when the settled reading is above
    620 ppm. A sensor that has drifted further than that needs the API.
+
+## Archive
+
+From `BUGS.md`, fixed before this review:
+
+| ID | Title | Resolution |
+| --- | --- | --- |
+| C1 | `setConfig()` self-assignment no-op | commit `ef4d784` |
+| C2 | `Sensor::Offset` never set from constructor param | commit `8a06fcf` |
+| C3 | `SensorType` enum duplicate values (`sgp30`/`mhz19`) | commit `6c4ffdb` |
+| C4 | `new std::atomic<bool>()` assigned to non-pointer atomics | fixed |
+| C5 | Double `request->send()` on `/restart` | fixed |
+| C6 | Real WiFi credentials in source | fixed — credentials removed; verified via `git log -S` that they were **never committed**, so no history purge/rotation needed |
+| B1 | ISR-shared button variables not `volatile` | fixed |
+| B2 | Campfire brightness almost always increases | fixed |
+| B3 | `webPage` leaked on every `configureDevice()` | fixed |
+| B5a | Unreachable `return true` in `ts_http.cpp postData()` | fixed (restructured); the `logging.cpp` twin is still open, see B5 below |
+| B5 | Unreachable `return true` in `logging.cpp postData()` | fixed 2026-07-16 (restructured together with B15) |
+| B6 | Sunrise animation completed at halfway point | fixed |
+| C7 | Data race: async web handlers mutate global config | fixed 2026-07-16 — handlers now stage a validated copy via `configman::stageConfig()` (atomic pointer handoff); `loop()` applies + persists it in `checkWebpageTriggers()` via `applyStagedConfig()` before acting on the restart flag. Also removed the hidden `saveConfig()`/recursion inside `deserializeConfig()` (ran on the async task too). `writeConfig()`/`m_ConfigChanged` flag removed. Remaining narrower race: `GET /api/config` still *reads* the config from the async task while `loop()` may be applying an update. |
+| C8 | `sendStateTopic()` null-deref crashes offline/AP devices | fixed 2026-07-16 — nullptr guard added |
+| C9 | SCD30 init timeout loop never breaks | fixed 2026-07-16 — returns on timeout, uses `millis() - start >= N` form |
+| B7 | Invalid `static_cast` to `CTimeseriesHttp` with MQTT backend | fixed 2026-07-16 — guarded with `!UseMQTT` |
+| B9 | Web triggers dead while unconfigured | fixed 2026-07-16 — `checkWebpageTriggers()` moved above the `!IsConfigured` return |
+| B10 | `DHTSensor::init()` returns `true` on no response | fixed 2026-07-16 — returns `false` |
+| B15 | Any HTTP status treated as success (buffered data destroyed) | fixed 2026-07-16 — `ts_http.cpp` and `logging.cpp` now require 2xx |
+| D1 | Definitions in headers (ODR) — `events.h`, `button_inputs.h`, `handle_buttons.h` | fixed for those files; sweep was incomplete, see M3 |
+| D4 | `getConfig()` deep-copies on every call | commit `5dc0bbd` |
+| M1 | `deserializeSunrise` missing-day guard was dead (default silently overwritten) | fixed — added `else` clauses and check day objects as `JsonObjectConst`, so present days deserialize and absent days retain `AlarmWeekday()` defaults |
+| M2 | AP setup used STA `WiFi.config()`; `WiFi.localIP()` reported 0.0.0.0 in AP mode | fixed — `createAccesPoint()` now uses `WiFi.softAPConfig()`, `isAccessPoint` is only set after `softAP()` succeeds, and a new `currentIP()` helper returns `WiFi.softAPIP()` while in AP mode |
+| M6 | Light color deserialization had no per-field defaults | fixed — `LightLow`/`LightMedium`/`LightHigh` now use the `\| default` pattern per channel |
+| M13 | `/api/led` GET response JSON hand-built without escaping `Message` | fixed — response now built with `ArduinoJson`/`serializeJson()` |
+| M5 | Embedded HTML closed `</body></html>` mid-page; config form GET-submitted whole JSON, always reported success | fixed — retired the legacy `/get` endpoint and the broken inline form/iframe; `index_html` is now a read-only view (config edits go through `PUT /api/config`) |
+| B19 | Sunrise mode via `/api/led` never ramps (`m_SunriseStartTime` uninitialized) | fixed — `m_SunriseStartTime` is initialized in the constructor and reset in `applyModeAndColor()`'s sunrise case; the noted "brightness reports >100 during sunrise" and the `AlarmSettings.IsActivated` vs. API-triggered sunrise interaction are unchanged, see updated caveats |
+| D5 | WiFi password printed to Serial in unconfigured state | fixed — removed the periodic full `serializeConfig()` dump in the AP-mode loop; `serializeConfig()` also now redacts `WiFiPassword`/`ApiToken` by default (see D2) so any future debug dump is safe by default too |
+
+Fixed since, by this review or the split workbook:
+
+| ID | Title | Resolution |
+| --- | --- | --- |
+| B4 | `millis()` overflow comparisons | `deadlineReached()` or signed differences everywhere |
+| B8 | First measurement priming | `9f74c7c` |
+| B11 | BME280 pressure in Pa, labelled mbar | `6b936f0` |
+| B12 | `m_Description` growing across scans | `e3a9a73` |
+| B13 | DS18B20 -127 reported as valid | P7 |
+| B14 | `Serial` and floating point in rain and wind interrupts | `468169a` |
+| B16 | Unbounded upload buffer | `2df7c58` |
+| B17 | Uninitialised `now` in `initTime()` | `initTime()` removed, `64cae73` |
+| B18 | Campfire out of bounds above 256 LEDs | `1544844` |
+| B20, B21 | MQTT `set`/`switch` replaying state, brightness unchecked | `2b63f5d` |
+| B22 | SCD30 recalibration on boot and in the read path | `d9ca3a2` |
+| B23, B24 | SHT30 short read, SHT30 alone | `36987b9` |
+| D3 | MQTT drops readings without a broker | decided: live-only, in the README |
+| D6 | Hard restart on WiFi timeout | `669fe57` |
+| M3 | `getChipInfo()` defined in a header | P7 |
+| M4, M11 | Dead code in `configman` and `ledstrip` | P7 |
+| M5 | Old embedded page | gone with that page |
+| M7 | `triggerEvents()` never called | removed, `1402c34` |
+| M8 | `sensorOffsets` never populated | `9f74c7c` |
+| M9 | A 65,535-pixel strip without LEDs | `02b8b7a` |
+| M14, M15 | Alarm restarting in its minute, no state message after the button | `32afd0c`, `b0a5204` |
+| M17 | MH-Z19 version without a terminator | `6b936f0` |
+| M18 | `getTimestamp()` using `millis()` as the fraction | P7 |
+| M19 | `m_IsOnline` not initialised | `922a0f0` |
