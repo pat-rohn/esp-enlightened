@@ -54,14 +54,11 @@ bool CSunriseAlarm::run()
         return false;
     }
     configman::weekday_t weekday = static_cast<configman::weekday_t>(m_TimeHelper->getWeekDay());
-    if (!m_Settings.DaySettings.at(weekday).IsActive)
-    {
-        return false;
-    }
+    const configman::AlarmWeekday &day = m_Settings.DaySettings.at(weekday);
     auto currentTime = m_TimeHelper->getHoursAndMinutes();
-
-    auto alarmTime = m_Settings.DaySettings.at(weekday).AlarmTime;
-    if (alarmTime.Hours == currentTime.first && alarmTime.Minutes == currentTime.second)
+    const bool alarmDue = day.IsActive && day.AlarmTime.Hours == currentTime.first &&
+                          day.AlarmTime.Minutes == currentTime.second;
+    if (m_Trigger.shouldFire(weekday, currentTime.first, currentTime.second, alarmDue))
     {
         Serial.printf("Activate Sunrise: %ld:%ld (%f)\n",
                       currentTime.first, currentTime.second, m_Settings.SunriseLightTime);
