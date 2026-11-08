@@ -2,6 +2,7 @@
 
 #include "domain/ingest_auth.h"
 #include "domain/retry_backoff.h"
+#include "host_lookup.h"
 #include "timeseries.h"
 
 #ifdef ESP8266
@@ -25,7 +26,8 @@ namespace uplink
 
     bool postJson(const String &url, const String &body, const String &ingestToken)
     {
-        if (timeseries::brokerHost(url).length() == 0)
+        const String host = timeseries::brokerHost(url);
+        if (host.length() == 0)
         {
             if (!noServerLogged)
             {
@@ -40,11 +42,17 @@ namespace uplink
             return false;
         }
 
+        IPAddress address;
+        if (!resolveHost(host, address))
+        {
+            return false;
+        }
+
         WiFiClient client;
         HTTPClient http;
         Serial.println(url);
 
-        http.begin(client, url.c_str());
+        http.begin(client, urlWithAddress(url, host, address).c_str());
         http.setTimeout(kTimeoutMs);
 #ifdef ESP32
         http.setConnectTimeout(kTimeoutMs);
@@ -60,6 +68,7 @@ namespace uplink
         // answer, even an error status, means the server is there.
         if (httpResponseCode < 0)
         {
+            forgetResolvedHost();
             backoff.fail(millis());
             Serial.printf("HTTP: %s, next try in %lu s\n", HTTPClient::errorToString(httpResponseCode).c_str(),
                           static_cast<unsigned long>(backoff.delayMs() / 1000));

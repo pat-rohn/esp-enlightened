@@ -171,6 +171,10 @@ void test_a_stored_number_out_of_range_falls_back_instead_of_boot_looping();
 void test_an_absent_field_is_not_range_checked();
 void test_reading_a_stored_file_returns_it_unchanged();
 void test_body_cap_allows_a_full_config_and_refuses_more();
+void test_a_resolved_host_is_looked_up_once();
+void test_a_failed_lookup_waits_for_its_backoff();
+void test_a_failed_connection_looks_the_host_up_again();
+void test_another_host_is_not_held_back_by_an_earlier_failure();
 void test_cached_values_are_copied_and_aged();
 void test_web_task_reads_while_loop_replaces_config_and_readings();
 
@@ -272,6 +276,10 @@ int main()
   RUN_TEST(test_an_absent_field_is_not_range_checked);
   RUN_TEST(test_reading_a_stored_file_returns_it_unchanged);
   RUN_TEST(test_body_cap_allows_a_full_config_and_refuses_more);
+  RUN_TEST(test_a_resolved_host_is_looked_up_once);
+  RUN_TEST(test_a_failed_lookup_waits_for_its_backoff);
+  RUN_TEST(test_a_failed_connection_looks_the_host_up_again);
+  RUN_TEST(test_another_host_is_not_held_back_by_an_earlier_failure);
   RUN_TEST(test_cached_values_are_copied_and_aged);
   RUN_TEST(test_web_task_reads_while_loop_replaces_config_and_readings);
   return UNITY_END();
