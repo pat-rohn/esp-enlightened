@@ -35,6 +35,9 @@ namespace sensor
     // skips allocating its buffers in begin() and crashes on first use.
     TwoWire &i2cBus();
 
+    // loop() only, on every pass: carries out an SCD30 calibration when due.
+    void serviceCo2Calibration();
+
     bool sensorsInit(int serialRX, int serialTX, int oneWirePin);
     void findAndInitSensors();
 #if USE_ALL_SENSORS

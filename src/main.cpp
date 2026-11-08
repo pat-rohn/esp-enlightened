@@ -677,6 +677,7 @@ void loop()
   // Stages like a web write, so checkWebpageTriggers() applies it below.
   serial_console::poll(&runtimeCommands.restartTriggered);
   checkWebpageTriggers();
+  sensor::serviceCo2Calibration();
 #if HAS_LAMP
   handleMQTT();
   ledService->update();

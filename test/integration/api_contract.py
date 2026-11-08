@@ -393,6 +393,13 @@ def main() -> int:
                         {"SensorID": "x" * 5000}, args.token),
                 413, "too large PUT /api/config")
             require_status(
+                request(base_url, "/api/sensors/calibrate", "POST", {"Ppm": 399}, args.token),
+                400, "out-of-range POST /api/sensors/calibrate")
+            if status["Sensors"].get("Co2Calibration") == "none":
+                require_status(
+                    request(base_url, "/api/sensors/calibrate", "POST", {}, args.token),
+                    409, "POST /api/sensors/calibrate without an SCD30")
+            require_status(
                 request(base_url, "/api/config", "PUT",
                         {"SunriseSettings": {"Monday": {"AlarmTime": "25:00"}}},
                         args.token),

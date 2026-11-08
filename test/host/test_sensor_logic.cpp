@@ -1,15 +1,11 @@
 #include <unity.h>
 
+#include "Arduino.h"
+#include "readings.h"
+
+#include "domain/co2_calibration.h"
 #include "domain/sht30_decode.h"
 #include "domain/wind_peak.h"
-
-void test_wind_peak_comes_from_the_shortest_interval()
-{
-  // 3 clicks of 2 cm in 100 ms.
-  TEST_ASSERT_DOUBLE_WITHIN(0.0001, 0.6, windsensor::peakSpeed(100, 0.02));
-  TEST_ASSERT_DOUBLE_WITHIN(0.0001, 0.0, windsensor::peakSpeed(windsensor::kNoPeakInterval, 0.02));
-  TEST_ASSERT_DOUBLE_WITHIN(0.0001, 0.0, windsensor::peakSpeed(0, 0.02));
-}
 
 void test_sht30_decodes_a_measurement()
 {
@@ -39,4 +35,77 @@ void test_sht30_refuses_a_bad_crc()
   // All ones is what a failed read gives.
   const uint8_t failed[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
   TEST_ASSERT_FALSE(sht30::decode(failed, temperature, humidity));
+}
+
+void test_wind_peak_comes_from_the_shortest_interval()
+{
+  // 3 clicks of 2 cm in 100 ms.
+  TEST_ASSERT_DOUBLE_WITHIN(0.0001, 0.6, windsensor::peakSpeed(100, 0.02));
+  TEST_ASSERT_DOUBLE_WITHIN(0.0001, 0.0, windsensor::peakSpeed(windsensor::kNoPeakInterval, 0.02));
+  TEST_ASSERT_DOUBLE_WITHIN(0.0001, 0.0, windsensor::peakSpeed(0, 0.02));
+}
+
+void test_co2_replug_waits_for_the_sensor_to_settle()
+{
+  Co2Calibration calibration;
+  TEST_ASSERT_FALSE(calibration.isFound());
+  calibration.sensorFound(true, 1000);
+  TEST_ASSERT_TRUE(calibration.isFound());
+  TEST_ASSERT_FALSE(calibration.replugDue(1000 + Co2Calibration::kSettleMs - 1));
+  TEST_ASSERT_TRUE(calibration.replugDue(1000 + Co2Calibration::kSettleMs));
+  TEST_ASSERT_TRUE(calibration.replugReading(450.0) == Co2Calibration::Decision::calibrate);
+}
+
+void test_co2_restart_does_not_calibrate()
+{
+  Co2Calibration calibration;
+  calibration.sensorFound(false, 0);
+  TEST_ASSERT_FALSE(calibration.replugDue(Co2Calibration::kSettleMs * 2));
+  // An explicit request is still possible.
+  TEST_ASSERT_TRUE(calibration.isSettled(Co2Calibration::kSettleMs * 2));
+}
+
+void test_co2_replug_skips_air_that_is_not_fresh()
+{
+  Co2Calibration calibration;
+  calibration.sensorFound(true, 0);
+  TEST_ASSERT_TRUE(calibration.replugReading(621.0) == Co2Calibration::Decision::skip);
+  calibration.sensorFound(true, 0);
+  TEST_ASSERT_TRUE(calibration.replugReading(620.0) == Co2Calibration::Decision::calibrate);
+  // A sensor that drifted low is what this is for.
+  calibration.sensorFound(true, 0);
+  TEST_ASSERT_TRUE(calibration.replugReading(300.0) == Co2Calibration::Decision::calibrate);
+  calibration.sensorFound(true, 0);
+  TEST_ASSERT_TRUE(calibration.replugReading(0.0) == Co2Calibration::Decision::skip);
+}
+
+void test_co2_replug_decides_once()
+{
+  Co2Calibration calibration;
+  calibration.sensorFound(true, 0);
+  TEST_ASSERT_TRUE(calibration.replugDue(Co2Calibration::kSettleMs));
+  calibration.replugReading(450.0);
+  TEST_ASSERT_FALSE(calibration.replugDue(Co2Calibration::kSettleMs + 1));
+}
+
+void test_co2_reference_has_limits()
+{
+  TEST_ASSERT_FALSE(Co2Calibration::isValidReference(399));
+  TEST_ASSERT_TRUE(Co2Calibration::isValidReference(400));
+  TEST_ASSERT_TRUE(Co2Calibration::isValidReference(2000));
+  TEST_ASSERT_FALSE(Co2Calibration::isValidReference(2001));
+}
+
+void test_co2_request_needs_a_ready_sensor()
+{
+  sensor::setCo2CalibrationState(sensor::Co2CalibrationState::settling);
+  TEST_ASSERT_FALSE(sensor::requestCo2Calibration(420));
+  TEST_ASSERT_EQUAL_INT(0, sensor::takeRequestedCo2Ppm());
+
+  sensor::setCo2CalibrationState(sensor::Co2CalibrationState::ready);
+  TEST_ASSERT_FALSE(sensor::requestCo2Calibration(399));
+  TEST_ASSERT_TRUE(sensor::requestCo2Calibration(450));
+  TEST_ASSERT_EQUAL_INT(450, sensor::takeRequestedCo2Ppm());
+  TEST_ASSERT_EQUAL_INT(0, sensor::takeRequestedCo2Ppm());
+  sensor::setCo2CalibrationState(sensor::Co2CalibrationState::none);
 }
