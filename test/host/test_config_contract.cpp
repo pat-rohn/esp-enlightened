@@ -182,6 +182,9 @@ void test_a_message_with_quotes_stays_valid_json();
 void test_a_read_shows_a_waiting_request_and_not_the_old_state();
 void test_brightness_rounds_so_a_requested_value_reads_back_the_same();
 void test_web_task_requests_light_while_loop_applies_and_publishes();
+void test_an_alarm_fires_once_in_its_minute();
+void test_an_alarm_fires_again_the_next_week();
+void test_an_alarm_does_not_fire_when_not_due();
 void test_cached_values_are_copied_and_aged();
 void test_web_task_reads_while_loop_replaces_config_and_readings();
 
@@ -294,6 +297,9 @@ int main()
   RUN_TEST(test_a_read_shows_a_waiting_request_and_not_the_old_state);
   RUN_TEST(test_brightness_rounds_so_a_requested_value_reads_back_the_same);
   RUN_TEST(test_web_task_requests_light_while_loop_applies_and_publishes);
+  RUN_TEST(test_an_alarm_fires_once_in_its_minute);
+  RUN_TEST(test_an_alarm_fires_again_the_next_week);
+  RUN_TEST(test_an_alarm_does_not_fire_when_not_due);
   RUN_TEST(test_cached_values_are_copied_and_aged);
   RUN_TEST(test_web_task_reads_while_loop_replaces_config_and_readings);
   return UNITY_END();

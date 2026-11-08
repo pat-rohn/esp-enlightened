@@ -7,6 +7,7 @@
 #include "ledstrip.h"
 #include "timehelper.h"
 #include "configman.h"
+#include "domain/alarm_trigger.h"
 
 namespace sunrise
 {
@@ -46,6 +47,7 @@ namespace sunrise
         LedStrip *m_LedStrip;
         CTimeHelper *m_TimeHelper;
         configman::SunriseSettings m_Settings;
+        AlarmTrigger m_Trigger;
         std::atomic<bool> m_IsAlarmActive;
         std::atomic<uint32_t> m_RequestedTestMs{0};
         unsigned long m_AlarmStartTime;
