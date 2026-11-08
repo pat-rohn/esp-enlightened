@@ -1,5 +1,6 @@
 #include "mqtt_session.h"
 
+#include "host_lookup.h"
 #include "timeseries.h"
 
 namespace uplink
@@ -47,6 +48,12 @@ namespace uplink
             return false;
         }
 
+        IPAddress brokerIp;
+        if (!resolveHost(broker, brokerIp))
+        {
+            return false;
+        }
+
         Serial.printf("MQTT: Try connecting to %s:%d\n", broker.c_str(), m_Settings.port);
         // Last Will keeps Home Assistant's availability correct after power loss.
         const String availabilityTopic = "iotedge/" + m_Settings.deviceID + "/availability";
@@ -58,8 +65,11 @@ namespace uplink
         {
             m_Client.setUsernamePassword(m_Settings.deviceID, m_Settings.ingestToken);
         }
-        if (!m_Client.connect(broker.c_str(), m_Settings.port))
+        // As text: on the ESP8266 connect(IPAddress) is ambiguous in this library.
+        // A literal address needs no lookup.
+        if (!m_Client.connect(brokerIp.toString().c_str(), static_cast<uint16_t>(m_Settings.port)))
         {
+            forgetResolvedHost();
             m_Backoff.fail(millis());
             Serial.printf("MQTT connection failed, error %d, next try in %lu s\n", m_Client.connectError(),
                           static_cast<unsigned long>(m_Backoff.delayMs() / 1000));
