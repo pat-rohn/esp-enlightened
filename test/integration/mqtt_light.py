@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The lamp's MQTT side, through the real broker: commands on json/set reach the
 strip, partial commands leave the rest alone, bad ones are ignored, and json/status
-follows changes made over the web API and by button 1.
+follows changes made over the web API, by button 1 and by a sunrise.
 
 Usage: mqtt_light.py http://<device> <broker-host> [port]
 Changes the light and sets it back. Sends no password: the broker must allow that."""
@@ -137,6 +137,12 @@ try:
     state = mqtt.next_state(5)
     check("a web request reaches json/status", state is not None and
           state["color"] == {"r": 40, "g": 50, "b": 60}, state)
+
+    req("/api/alarm/test?seconds=2", "POST", {})
+    state = mqtt.next_state(5)
+    check("a sunrise starting reaches json/status", state is not None and state["state"] == "ON", state)
+    state = mqtt.next_state(6)
+    check("a sunrise ending reaches json/status", state is not None and state["state"] == "OFF", state)
 
     req("/api/alarm/test?seconds=30", "POST", {})
     time.sleep(2)
