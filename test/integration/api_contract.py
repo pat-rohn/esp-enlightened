@@ -376,6 +376,11 @@ def main() -> int:
                 request(base_url, "/api/config", "PUT", {"NumberOfLEDs": "many"},
                         args.token),
                 400, "wrong-typed PUT /api/config")
+            for field, value in (("NumberOfLEDs", 501), ("MeasureInterval", 7200),
+                                 ("BufferedValues", 31), ("LEDPin", 49)):
+                require_status(
+                    request(base_url, "/api/config", "PUT", {field: value}, args.token),
+                    400, f"out-of-range {field} PUT /api/config")
             require_status(
                 request(base_url, "/api/config", "PUT",
                         {"SensorID": "x" * 5000}, args.token),

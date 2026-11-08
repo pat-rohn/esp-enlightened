@@ -104,21 +104,32 @@ namespace configuration
             return value.as<String>();
         }
 
-        // For enumerations and percentages: a value outside [min, max] is
-        // refused in strict mode and replaced by the stored one otherwise, so
-        // a hand-edited config.json cannot select a display mode that does not
-        // exist.
+        // A value outside [min, max] is refused in strict mode and replaced by
+        // the stored one otherwise, so a bad value in config.json falls back at
+        // boot instead of, say, allocating a strip that crashes the device on
+        // every start. Compared as a double: as<int>() turns 1e12 into 0, which
+        // can look valid.
         int pickIntInRange(JsonVariantConst doc, const char *key, int existing,
                            int min, int max, ParseMode mode, String *error)
         {
-            const int value = pickInt(doc, key, existing, mode, error);
+            if (doc[key].isNull())
+            {
+                return existing;
+            }
+            const double value = pickDouble(doc, key, existing, mode, error);
             if (value < min || value > max)
             {
                 refuse(mode, error, String(key) + ": expected " + String(min) +
                                         ".." + String(max));
                 return existing;
             }
-            return value;
+            return static_cast<int>(value);
+        }
+
+        int pickPin(JsonVariantConst doc, const char *key, int existing,
+                    ParseMode mode, String *error)
+        {
+            return pickIntInRange(doc, key, existing, kPinNone, kPinMax, mode, error);
         }
 
         Time pickTime(JsonVariantConst doc, const char *key, const Time &existing,
@@ -152,9 +163,9 @@ namespace configuration
                 return existing;
             }
             Light light = existing;
-            light.Red = pickInt(value, "Red", light.Red, mode, error);
-            light.Green = pickInt(value, "Green", light.Green, mode, error);
-            light.Blue = pickInt(value, "Blue", light.Blue, mode, error);
+            light.Red = pickIntInRange(value, "Red", light.Red, 0, 255, mode, error);
+            light.Green = pickIntInRange(value, "Green", light.Green, 0, 255, mode, error);
+            light.Blue = pickIntInRange(value, "Blue", light.Blue, 0, 255, mode, error);
             return light;
         }
     }
@@ -478,37 +489,42 @@ namespace configuration
         parsed.ApiToken = pickString(root, "ApiToken", parsed.ApiToken, mode, error);
         parsed.IngestToken = pickString(root, "IngestToken", parsed.IngestToken, mode, error);
 
-        parsed.DhtPin = pickInt(root, "DhtPin", parsed.DhtPin, mode, error);
-        parsed.SerialRX = pickInt(root, "SerialRX", parsed.SerialRX, mode, error);
-        parsed.SerialTX = pickInt(root, "SerialTX", parsed.SerialTX, mode, error);
-        parsed.AnalogSensorPin0 = pickInt(root, "AnalogSensorPin0", parsed.AnalogSensorPin0, mode, error);
-        parsed.AnalogSensorPin1 = pickInt(root, "AnalogSensorPin1", parsed.AnalogSensorPin1, mode, error);
-        parsed.WindSensorPin = pickInt(root, "WindSensorPin", parsed.WindSensorPin, mode, error);
-        parsed.RainfallSensorPin = pickInt(root, "RainfallSensorPin", parsed.RainfallSensorPin, mode, error);
-        parsed.LEDPin = pickInt(root, "LEDPin", parsed.LEDPin, mode, error);
-        parsed.OneWirePin = pickInt(root, "OneWirePin", parsed.OneWirePin, mode, error);
-        parsed.Button1 = pickInt(root, "Button1", parsed.Button1, mode, error);
-        parsed.Button2 = pickInt(root, "Button2", parsed.Button2, mode, error);
+        parsed.DhtPin = pickPin(root, "DhtPin", parsed.DhtPin, mode, error);
+        parsed.SerialRX = pickPin(root, "SerialRX", parsed.SerialRX, mode, error);
+        parsed.SerialTX = pickPin(root, "SerialTX", parsed.SerialTX, mode, error);
+        parsed.AnalogSensorPin0 = pickPin(root, "AnalogSensorPin0", parsed.AnalogSensorPin0, mode, error);
+        parsed.AnalogSensorPin1 = pickPin(root, "AnalogSensorPin1", parsed.AnalogSensorPin1, mode, error);
+        parsed.WindSensorPin = pickPin(root, "WindSensorPin", parsed.WindSensorPin, mode, error);
+        parsed.RainfallSensorPin = pickPin(root, "RainfallSensorPin", parsed.RainfallSensorPin, mode, error);
+        parsed.LEDPin = pickPin(root, "LEDPin", parsed.LEDPin, mode, error);
+        parsed.OneWirePin = pickPin(root, "OneWirePin", parsed.OneWirePin, mode, error);
+        parsed.Button1 = pickPin(root, "Button1", parsed.Button1, mode, error);
+        parsed.Button2 = pickPin(root, "Button2", parsed.Button2, mode, error);
         parsed.Button2GetURL = pickString(root, "Button2GetURL", parsed.Button2GetURL, mode, error);
-        parsed.NumberOfLEDs = pickInt(root, "NumberOfLEDs", parsed.NumberOfLEDs, mode, error);
+        parsed.NumberOfLEDs = pickIntInRange(root, "NumberOfLEDs", parsed.NumberOfLEDs,
+                                         kLedsNone, kLedsMax, mode, error);
         parsed.FindSensors = pickBool(root, "FindSensors", parsed.FindSensors, mode, error);
         parsed.IsOfflineMode = pickBool(root, "IsOfflineMode", parsed.IsOfflineMode, mode, error);
         parsed.ShowWebpage = pickBool(root, "ShowWebpage", parsed.ShowWebpage, mode, error);
         parsed.UseMQTT = pickBool(root, "UseMQTT", parsed.UseMQTT, mode, error);
         parsed.MQTTTopic = pickString(root, "MQTTTopic", parsed.MQTTTopic, mode, error);
-        parsed.MQTTPort = pickInt(root, "MQTTPort", parsed.MQTTPort, mode, error);
-        parsed.DeepSleepTime = pickInt(root, "DeepSleepTime", parsed.DeepSleepTime, mode, error);
-        parsed.BufferedValues = pickInt(root, "BufferedValues", parsed.BufferedValues, mode, error);
-        parsed.MeasureInterval = pickInt(root, "MeasureInterval", parsed.MeasureInterval, mode, error);
+        parsed.MQTTPort = pickIntInRange(root, "MQTTPort", parsed.MQTTPort,
+                                         1, 65535, mode, error);
+        parsed.DeepSleepTime = pickIntInRange(root, "DeepSleepTime", parsed.DeepSleepTime,
+                                         kDeepSleepOff, kDeepSleepMax, mode, error);
+        parsed.BufferedValues = pickIntInRange(root, "BufferedValues", parsed.BufferedValues,
+                                         1, kBufferedValuesMax, mode, error);
+        parsed.MeasureInterval = pickIntInRange(root, "MeasureInterval", parsed.MeasureInterval,
+                                         1, kMeasureIntervalMax, mode, error);
 
         DisplaySettings &display = parsed.Display;
         display.Type = pickIntInRange(root, "DisplayType", display.Type,
                                       DisplayNone, DisplayModLcd28RevC, mode, error);
-        display.SCK = pickInt(root, "DisplaySCK", display.SCK, mode, error);
-        display.MOSI = pickInt(root, "DisplayMOSI", display.MOSI, mode, error);
-        display.CS = pickInt(root, "DisplayCS", display.CS, mode, error);
-        display.DC = pickInt(root, "DisplayDC", display.DC, mode, error);
-        display.Backlight = pickInt(root, "DisplayBacklight", display.Backlight, mode, error);
+        display.SCK = pickPin(root, "DisplaySCK", display.SCK, mode, error);
+        display.MOSI = pickPin(root, "DisplayMOSI", display.MOSI, mode, error);
+        display.CS = pickPin(root, "DisplayCS", display.CS, mode, error);
+        display.DC = pickPin(root, "DisplayDC", display.DC, mode, error);
+        display.Backlight = pickPin(root, "DisplayBacklight", display.Backlight, mode, error);
         display.Rotation = pickIntInRange(root, "DisplayRotation", display.Rotation, 0, 3, mode, error);
         display.Mode = pickIntInRange(root, "DisplayMode", display.Mode,
                                       DisplayModeClock, DisplayModeAuto, mode, error);

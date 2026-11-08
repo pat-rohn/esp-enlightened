@@ -163,6 +163,12 @@ void test_partial_light_fixture_preserves_the_m6_regression_case()
   TEST_ASSERT_TRUE(document["LightHigh"].isNull());
 }
 
+void test_config_numbers_are_accepted_up_to_their_limits();
+void test_config_numbers_outside_their_limits_are_refused_by_name();
+void test_a_number_too_large_for_an_int_is_refused();
+void test_light_channels_are_limited_to_a_byte();
+void test_a_stored_number_out_of_range_falls_back_instead_of_boot_looping();
+void test_an_absent_field_is_not_range_checked();
 void test_reading_a_stored_file_returns_it_unchanged();
 void test_body_cap_allows_a_full_config_and_refuses_more();
 void test_cached_values_are_copied_and_aged();
@@ -258,6 +264,12 @@ int main()
   RUN_TEST(test_a_staged_config_that_cannot_be_saved_stays_staged_and_is_retried);
   RUN_TEST(test_a_config_that_never_saves_is_applied_until_restart_without_touching_the_file);
   RUN_TEST(test_an_unreadable_stored_config_is_kept_before_defaults_replace_it);
+  RUN_TEST(test_config_numbers_are_accepted_up_to_their_limits);
+  RUN_TEST(test_config_numbers_outside_their_limits_are_refused_by_name);
+  RUN_TEST(test_a_number_too_large_for_an_int_is_refused);
+  RUN_TEST(test_light_channels_are_limited_to_a_byte);
+  RUN_TEST(test_a_stored_number_out_of_range_falls_back_instead_of_boot_looping);
+  RUN_TEST(test_an_absent_field_is_not_range_checked);
   RUN_TEST(test_reading_a_stored_file_returns_it_unchanged);
   RUN_TEST(test_body_cap_allows_a_full_config_and_refuses_more);
   RUN_TEST(test_cached_values_are_copied_and_aged);

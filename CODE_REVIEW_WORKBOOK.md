@@ -140,7 +140,9 @@ copy, and `loop()` applies it. The rest does not follow that rule.
 `LedStrip(pin, -1)` gives Adafruit_NeoPixel 65,535 pixels: about 197 KB
 asked for, and on a board with PSRAM (waveshare S3) it gets it. Every
 device without LEDs runs this ("LedStrip with pin 255 (-1)" in the logs).
-Create the strip with `max(0, n)`.
+Create the strip with `max(0, n)`. Done: SweetHome4 at about 70 s uptime went
+from 159,620 to 222,940 bytes free. The gain is smaller than the 197 KB above,
+and why was not checked.
 
 ### R13 `config.json` read one byte at a time
 
@@ -323,8 +325,16 @@ weak WiFi) where it matters.
         errors, 42 save errors), so this is weak evidence for R2 on a device;
         ThreadSanitizer is the main proof. OTA failed twice at this signal
         level, so it was flashed over USB.
-- [ ] **P2 Robustness (R4, R12, M9, R13):** body cap, config ranges with
-      host tests and schema limits, strip size guard, buffered file read.
+- [x] **P2 Robustness (R4, R12, M9, R13):** body cap, config ranges with
+      host tests and schema limits (`enlightened-protocol` `v1.1.0`), strip
+      size guard, buffered file read. Results on 2026-11-08:
+      - **Host:** 97 tests. A stored `NumberOfLEDs` of 100000 falls back when
+        the file is read. Not tried on a device: the API now refuses the value,
+        so it cannot be planted that way.
+      - **flamelight:** `api_contract.py --mutations` passes. 100000 LEDs and
+        7200 s answer 400 with the field name, a 5000-byte body answers 413,
+        and a full config (1960 bytes) goes through GET then PUT unchanged.
+      - **SweetHome4 (no LEDs):** boots and measures; see M9 for the heap.
 - [ ] **P3 Loop blocking, then R3 (R5 to R10, R3):** I2C scan delays, MQTT
       connect timeout, name lookup, `CallEvent`, colorful mode, `getEnv()`.
       Device check: SweetHome4 boot to first reading under 10 s. Then light
