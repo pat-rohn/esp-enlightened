@@ -20,6 +20,8 @@ namespace uplink
     class CMqttSession
     {
     public:
+        static constexpr unsigned long kBrokerAnswerTimeoutMs = 5000;
+
         struct Settings
         {
             bool enabled = false;

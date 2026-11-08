@@ -7,6 +7,8 @@ namespace uplink
     CMqttSession::CMqttSession(const Settings &settings, logging::CLogger *logger)
         : m_Settings(settings), m_Logger(logger), m_Client(m_WifiClient)
     {
+        // The library waits 30 s for the broker's answer, and the loop with it.
+        m_Client.setConnectionTimeout(kBrokerAnswerTimeoutMs);
     }
 
     void CMqttSession::publishAvailability(const char *state)
