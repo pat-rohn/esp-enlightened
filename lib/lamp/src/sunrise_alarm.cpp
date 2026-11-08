@@ -1,5 +1,6 @@
 #include "sunrise_alarm.h"
 #include "domain/deadline.h"
+#include "mqtt_events.h"
 
 using namespace sunrise;
 
@@ -124,6 +125,9 @@ void CSunriseAlarm::beginSunrise(double durationSeconds)
     m_LedStrip->m_SunriseDuration = durationSeconds;
     m_LedStrip->applyModeAndColor();
     m_LedStrip->runModeAction();
+    // On, at the brightness it is heading for: Home Assistant has no notion of
+    // a ramp, and 0 would read as off.
+    mqtt_events::sendStateTopic(m_LedStrip->getColor(), true, 1.0);
 }
 
 void CSunriseAlarm::stopSunrise()
@@ -137,4 +141,5 @@ void CSunriseAlarm::stopSunrise()
     }
 
     m_LedStrip->applyModeAndColor();
+    mqtt_events::sendStateTopic(m_LedStrip->getColor(), false, m_LedStrip->m_Factor);
 }
