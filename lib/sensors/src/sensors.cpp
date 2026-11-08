@@ -52,6 +52,10 @@ namespace sensor
     TwoWire &MyWire = Wire;
 
     SCD30 airSensor;
+
+    // The sensors report 0 and below as well, so 0 cannot mean "no reading".
+    constexpr float kNoTemperatureBelow = -40.0F;
+
 #if USE_ALL_SENSORS
     MHZ19 myMHZ19;
     Adafruit_BME280 bme; // I2C
@@ -215,7 +219,7 @@ namespace sensor
         myMHZ19.verify();
         delay(500);
 
-        char version[4];
+        char version[5] = {};
         myMHZ19.getVersion(version);
         Serial.println(version);
         Serial.print("\nFirmware Version: ");
@@ -415,7 +419,7 @@ namespace sensor
     {
         std::array<SensorData, 3> sensorData;
         float temperature = bme.readTemperature();
-        float pressure = bme.readPressure();
+        float pressure = bme.readPressure() / 100.0F; // Pa to mbar, like the BMP280
         float humidity = bme.readHumidity();
 
         if (isnan(temperature) || isnan(pressure) || isnan(humidity))
@@ -577,12 +581,8 @@ namespace sensor
             sensorData[0].value = co2;
             sensorData[0].unit = "ppm";
             sensorData[0].name = "CO2";
-            if (co2 < 400)
-            {
-                // todo: calibrate
-            }
         }
-        if (temperature > 0)
+        if (temperature > kNoTemperatureBelow)
         {
             sensorData[1].isValid = true;
             sensorData[1].value = temperature;
@@ -636,7 +636,7 @@ namespace sensor
                 sensorData[0].value = 400;
             }
         }
-        if (temperature > 0)
+        if (temperature > kNoTemperatureBelow)
         {
             sensorData[1].isValid = true;
             sensorData[1].value = temperature;
