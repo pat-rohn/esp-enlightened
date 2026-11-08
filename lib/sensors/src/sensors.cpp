@@ -451,10 +451,12 @@ namespace sensor
     {
         std::array<SensorData, 3> sensorData;
         sensorData.fill(SensorData());
-        if (!bmp.begin(0x76))
+        // Set up once in initI2CSensor(). Calling begin() here would take time
+        // on every read and reset the sampling chosen there.
+        MyWire.beginTransmission(0x76);
+        if (MyWire.endTransmission() != 0)
         {
-            Serial.println(F("Could not find a valid BMP280 sensor, check wiring or "
-                             "try a different address!"));
+            Serial.println(F("BMP280 does not answer, check wiring"));
             return sensorData;
         }
         sensors_event_t temp_event, pressure_event;
@@ -482,7 +484,8 @@ namespace sensor
             return sensorData;
         }
 
-        delay(500);
+        // A high-repeatability measurement takes at most 15 ms.
+        delay(20);
 
         // Request 6 bytes of data
         MyWire.requestFrom(0x44, 6);
@@ -493,8 +496,6 @@ namespace sensor
         {
             data[i] = MyWire.read();
         };
-
-        delay(50);
 
         if (MyWire.available() != 0)
         {
