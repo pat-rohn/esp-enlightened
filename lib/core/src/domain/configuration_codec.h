@@ -52,7 +52,6 @@ namespace configuration
     // toJson() as pretty text. Empty when memory runs out, so a caller can
     // tell a failure from a document.
     String serializeConfig(const Configuration *config, bool revealSecrets = false);
-    String prettyPrintConfig(const char *configStr);
     JsonDocument serializeSunrise(const SunriseSettings *config);
     JsonDocument serializeDaySettings(const AlarmWeekday *config);
 

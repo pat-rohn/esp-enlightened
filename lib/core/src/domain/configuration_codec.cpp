@@ -385,30 +385,6 @@ namespace configuration
         return result;
     }
 
-    String prettyPrintConfig(const char *configStr)
-    {
-        JsonDocument doc;
-        const DeserializationError err = deserializeJson(doc, configStr);
-        if (err.code() != DeserializationError::Code::Ok)
-        {
-            return String(err.code());
-        }
-
-        Serial.println("make pretty...");
-        const size_t needed = measureJsonPretty(doc) + 1;
-        Serial.printf("Allocate %d memory\n", needed);
-        char *buffer = static_cast<char *>(malloc(needed));
-        if (!buffer)
-        {
-            Serial.printf("Can't allocate so much memory (%d)", needed);
-            return String("{}");
-        }
-        serializeJsonPretty(doc, buffer, needed);
-        String result(buffer);
-        free(buffer);
-        return result;
-    }
-
     JsonDocument serializeSunrise(const SunriseSettings *config)
     {
         JsonDocument doc;

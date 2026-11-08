@@ -27,14 +27,6 @@ public:
         }
     };
 
-    enum class LEDColor
-    {
-        white = 0,
-        red = 1,
-        green = 2,
-        blue = 3,
-    };
-
     enum class LEDModes
     {
         on = 0,
@@ -121,9 +113,7 @@ public:
     LedStrip(uint8_t pin, int nrOfPixels);
     void beginPixels(bool doFancyStartup);
     void applyModeAndColor();
-    void applyColorSmoothly();
     void fancy();
-    void showError();
     int runModeAction();
 
     void applyColorImmediate();
@@ -146,7 +136,6 @@ private:
 
 public:
     Adafruit_NeoPixel m_Pixels;
-    LEDColor m_LedColor;
     LEDModes m_LEDMode;
     LEDOwner m_Owner = LEDOwner::manual;
     double m_Factor;

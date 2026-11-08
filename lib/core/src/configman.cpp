@@ -100,30 +100,6 @@ namespace configman
         return getConfig();
     }
 
-    String readConfigAsString()
-    {
-        Serial.println("readConfigAsString");
-        auto configStr = configstore::read(kPathToConfig);
-        auto res = deserializeConfig(configStr.c_str());
-        if (configStr.isEmpty() || !res.first)
-        {
-            Configuration defaultConf = Configuration();
-            Serial.print("Invalid config. write default.");
-            if (!configStr.isEmpty())
-            {
-                keepBadConfig();
-            }
-            if (!saveConfig(&defaultConf))
-            {
-                Serial.print("Failed to write default.");
-                return "{}";
-            }
-            delay(1000);
-            return readConfigAsString();
-        }
-        return configuration::prettyPrintConfig(configStr.c_str());
-    }
-
     bool saveConfig(const Configuration *newConfig)
     {
         Serial.println("Save config.");
