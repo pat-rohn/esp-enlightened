@@ -1,6 +1,16 @@
 #include "sensors.h"
+#include "domain/co2_calibration.h"
 #include "domain/sht30_decode.h"
 #include <algorithm>
+#ifdef ESP32
+#include <esp_system.h>
+#endif
+#ifdef ESP8266
+extern "C"
+{
+#include <user_interface.h>
+}
+#endif
 // #include <M5Core2.h>
 #include <Adafruit_Sensor.h>
 
@@ -54,6 +64,7 @@ namespace sensor
     TwoWire &MyWire = Wire;
 
     SCD30 airSensor;
+    Co2Calibration co2Calibration;
 
     // The sensors report 0 and below as well, so 0 cannot mean "no reading".
     constexpr float kNoTemperatureBelow = -40.0F;
@@ -64,6 +75,15 @@ namespace sensor
         {
             m_SensorNames.push_back(name);
         }
+    }
+
+    bool isPowerOnBoot()
+    {
+#ifdef ESP32
+        return esp_reset_reason() == ESP_RST_POWERON;
+#else
+        return ESP.getResetInfoPtr()->reason == REASON_DEFAULT_RST;
+#endif
     }
 #if USE_ALL_SENSORS
     MHZ19 myMHZ19;
@@ -656,10 +676,6 @@ namespace sensor
             sensorData[0].name = "CO2";
             if (CO2 < 400)
             {
-                double offset = 420 - CO2;
-                airSensor.setForcedRecalibrationFactor(400 + offset);
-                Serial.print("Prevent values below 400. Increase concentration to: ");
-                Serial.println(400 + offset);
                 sensorData[0].value = 400;
             }
         }
@@ -873,6 +889,39 @@ namespace sensor
         }
     }
 
+    void calibrateSCD30(int referencePpm)
+    {
+        const bool accepted = airSensor.setForcedRecalibrationFactor(referencePpm);
+        Serial.printf("SCD30: calibration to %d ppm %s\n", referencePpm, accepted ? "done" : "failed");
+    }
+
+    void serviceCo2Calibration()
+    {
+        if (!co2Calibration.isFound() || !co2Calibration.isSettled(millis()))
+        {
+            return;
+        }
+        setCo2CalibrationState(Co2CalibrationState::ready);
+        if (co2Calibration.replugDue(millis()) && airSensor.dataAvailable())
+        {
+            const double co2 = airSensor.getCO2();
+            if (co2Calibration.replugReading(co2) == Co2Calibration::Decision::calibrate)
+            {
+                Serial.printf("SCD30: replugged, reads %.0f ppm\n", co2);
+                calibrateSCD30(Co2Calibration::kFreshAirPpm);
+            }
+            else
+            {
+                Serial.printf("SCD30: replugged, but %.0f ppm is not fresh air: not calibrating\n", co2);
+            }
+        }
+        const int requested = takeRequestedCo2Ppm();
+        if (requested != 0)
+        {
+            calibrateSCD30(requested);
+        }
+    }
+
     void initSCD30()
     {
         if (airSensor.begin(MyWire, false) && airSensor.isConnected())
@@ -884,31 +933,15 @@ namespace sensor
             m_SensorNames.push_back("CO2");
             m_SensorNames.push_back("Temperature");
             m_SensorNames.push_back("Humidity");
-            airSensor.setForcedRecalibrationFactor(420); // Assuming outdoor conditions.
-            delay(300);
-
-            unsigned long startTime = millis();
-            while (!airSensor.dataAvailable())
+            const bool poweredOn = isPowerOnBoot();
+            co2Calibration.sensorFound(poweredOn, millis());
+            setCo2CalibrationState(Co2CalibrationState::settling);
+            if (poweredOn)
             {
-                delay(200);
-                if (millis() - startTime >= 5000)
-                {
-                    Serial.println("Timeout: No data available.");
-                    return;
-                }
+                Serial.printf("SCD30: powered on, calibrating to %d ppm in %lu s if the air is fresh\n",
+                              Co2Calibration::kFreshAirPpm,
+                              static_cast<unsigned long>(Co2Calibration::kSettleMs / 1000));
             }
-
-            double co2 = airSensor.getCO2();
-            Serial.print("Check calibration: ");
-            Serial.println(co2);
-            if (co2 < 400)
-            {
-                double offset = 420 - co2;
-                airSensor.setForcedRecalibrationFactor(400 + offset);
-                Serial.print("Prevent values below 400. Increase concentration to: ");
-                Serial.println(400 + offset);
-            }
-
             return;
         }
         Serial.println("SCD sensor not detected.");

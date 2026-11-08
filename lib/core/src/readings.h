@@ -32,6 +32,22 @@ namespace sensor
     std::map<String, SensorData> copyCachedValues();
     // Seconds since the cache was filled, or -1 when nothing has been measured.
     long getCachedValuesAgeSeconds();
+
+    // SCD30 forced recalibration, between the web task and the driver; see
+    // domain/co2_calibration.h.
+    enum class Co2CalibrationState
+    {
+        none = 0,     // no SCD30
+        settling = 1, // it has not measured for two minutes yet
+        ready = 2,
+    };
+    // Any task.
+    Co2CalibrationState co2CalibrationState();
+    // Any task; loop() carries it out. False unless the state is `ready`.
+    bool requestCo2Calibration(int referencePpm);
+    // The driver, in loop().
+    void setCo2CalibrationState(Co2CalibrationState state);
+    int takeRequestedCo2Ppm();
 }
 
 #endif

@@ -1,5 +1,8 @@
 #include "readings.h"
+#include "domain/co2_calibration.h"
 #include "task_lock.h"
+
+#include <atomic>
 
 namespace sensor
 {
@@ -9,6 +12,8 @@ namespace sensor
         unsigned long cachedAt = 0;
         bool hasCachedValues = false;
         TaskMutex cacheMutex;
+        std::atomic<int> co2State{static_cast<int>(Co2CalibrationState::none)};
+        std::atomic<int> requestedCo2Ppm{0};
     }
 
     void cacheValues(const std::map<String, SensorData> &values)
@@ -31,6 +36,38 @@ namespace sensor
     {
         TaskLock lock(cacheMutex);
         return cachedValues;
+    }
+
+    Co2CalibrationState co2CalibrationState()
+    {
+        return static_cast<Co2CalibrationState>(co2State.load());
+    }
+
+    bool requestCo2Calibration(int referencePpm)
+    {
+        if (co2CalibrationState() != Co2CalibrationState::ready ||
+            !Co2Calibration::isValidReference(referencePpm))
+        {
+            return false;
+        }
+        requestedCo2Ppm = referencePpm;
+        return true;
+    }
+
+    void setCo2CalibrationState(Co2CalibrationState state)
+    {
+        co2State = static_cast<int>(state);
+    }
+
+    int takeRequestedCo2Ppm()
+    {
+        // Not exchange(): the ESP8266 toolchain has no __atomic_exchange_4.
+        const int requested = requestedCo2Ppm.load();
+        if (requested != 0)
+        {
+            requestedCo2Ppm = 0;
+        }
+        return requested;
     }
 
     long getCachedValuesAgeSeconds()

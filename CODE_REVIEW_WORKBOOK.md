@@ -247,8 +247,13 @@ Design:
   drifted further than that needs the API instead of a replug.
 - **API:** body `{"Ppm": 420}`, range 400..2000, default 420. `guarded()` for
   the token, stored for `loop()` like R3. 409 without an SCD30 or before it has
-  run for 2 minutes. A `co2calibration` entry in `Features`, schema and vectors
-  in `enlightened-protocol`, and a button with a confirmation in the app.
+  run for 2 minutes. `Sensors.Co2Calibration` in `/api/status` (`none`,
+  `settling`, `ready`), not `Features`: that list is what a build can do, and
+  this depends on what is plugged in. Schema in `enlightened-protocol` `v1.2.0`,
+  and a button with a confirmation in the app, in its settings. Not on the
+  device's own page.
+- **Deep sleep:** a node that sleeps within 2 minutes of power-on never reaches
+  the replug calibration, and cannot be reached for the API either.
 - **Other sensors:** the SCD4x (`todo: calibrate` in `sensors.cpp`) and MH-Z19
   stay out for now; the API can grow to cover them.
 
@@ -376,14 +381,51 @@ weak WiFi) where it matters.
         the same handler), and the MQTT state message from M15.
       - **Still open:** Home Assistant is told neither when a sunrise starts nor
         when it ends by itself; M15 only covers the button.
-- [ ] **P5 Sensors (B22/R16, B11, B14, B18, B23/B24, M17, R17):** SCD30
-      calibration first (data quality on SweetHome1): replug power-on only
-      and delayed, below-400 recalibration removed, then the API, its
-      protocol entry and the app button.
+- [x] **P5 Sensors (B22/R16, B11, B14, B18, B23/B24, M17, R17).** Results on
+      2026-11-08: host tests (123) cover the calibration rules, the SHT30 CRC
+      and the wind peak; app tests (158) cover the status field, the request and
+      the confirmation. On flamelight, `api_contract.py --mutations` passes and
+      `POST /api/sensors/calibrate` answers 409 (no SCD30) and 400 (bad `Ppm`,
+      not JSON). **None of this has met real sensors**: see "Checks left for
+      you" below.
 - [ ] **P6 MQTT (D3 note in the README, B20, B21, R19).**
 - [ ] **P7 Cleanup (section 7) and `BUGS.md`:** fold its open items into this
       workbook so there is one list, then remove `BUGS.md` and update what
       refers to it.
+
+## Checks left for you
+
+Not possible from here: no reachable device has these sensors or a pressable
+button.
+
+**P5, sensors**
+- [ ] **SCD30, replug (SweetHome1):** with the window open, power it on. After 2
+      minutes the serial log says "replugged, reads ... ppm" and "calibration to
+      420 ppm done". Readings should sit near 420 in that air.
+- [ ] **SCD30, power-on check:** `POST /restart` indoors, and flash over USB:
+      neither should log "powered on, calibrating". The EN pin, and so a USB
+      flash, may count as power-on on the Feather; report it if so.
+- [ ] **SCD30, guard:** power it on indoors above 620 ppm: "not fresh air: not
+      calibrating", readings unchanged.
+- [ ] **SCD30, app:** the button shows on its settings screen, greyed out in the
+      first 2 minutes, then asks before calibrating. Only try this in fresh air.
+- [ ] **BME280:** pressure about 1013, not 101300. Stored history stays 100 times
+      higher, so the graph jumps at the update.
+- [ ] **SHT30 alone, and BMP280 + SHT30:** temperature and humidity appear (the
+      latter keeps the BMP280's temperature, and readings arrive within 20 ms of
+      asking instead of 550 ms).
+- [ ] **Rain and wind sensors:** clicks count, no crash during a config save; the
+      wind peak looks sensible.
+- [ ] **MH-Z19:** the version prints cleanly in the serial log.
+- [ ] **Campfire on a strip over 256 LEDs**, if you have one.
+
+**P3 and P4, lamp**
+- [ ] A real button 1: off, low, medium, high; stops a running sunrise.
+- [ ] Button 2 still calls its URL.
+- [ ] The device page: sliders, modes, alarm test.
+- [ ] Colorful mode runs at the old speed.
+- [ ] Home Assistant follows a light change from the app, and a sunrise stopped
+      with the button.
 
 ## Decisions (2026-11-08)
 

@@ -8,6 +8,7 @@
 #include "timehelper.h"
 #include "version.h"
 #include "web_assets.generated.h"
+#include "domain/co2_calibration.h"
 #include "domain/request_body.h"
 #include "readings.h"
 #include <atomic>
@@ -379,6 +380,53 @@ namespace webpage
 #endif
                 }));
 
+    // Tells the SCD30 what the air around it is now. Persistent in the sensor,
+    // so a client should ask before calling this. An empty body means fresh air.
+    m_Server.on("/api/sensors/calibrate", HTTP_POST, guarded([](AsyncWebServerRequest *request)
+                                                             {
+                  int ppm = Co2Calibration::kFreshAirPpm;
+                  const String input = getInput(request);
+                  if (!input.isEmpty())
+                  {
+                    JsonDocument doc;
+                    if (deserializeJson(doc, input) != DeserializationError::Ok || !doc.is<JsonObject>())
+                    {
+                      sendJsonMessage(request, 400, "Error: body must be a JSON object");
+                      return;
+                    }
+                    const JsonVariantConst value = doc["Ppm"];
+                    if (!value.isNull())
+                    {
+                      if (!value.is<double>() || !Co2Calibration::isValidReference(value.as<double>()))
+                      {
+                        sendJsonMessage(request, 400,
+                                        String("Error: Ppm: expected ") + Co2Calibration::kMinReferencePpm +
+                                            ".." + Co2Calibration::kMaxReferencePpm);
+                        return;
+                      }
+                      ppm = value.as<int>();
+                    }
+                  }
+                  switch (sensor::co2CalibrationState())
+                  {
+                  case sensor::Co2CalibrationState::none:
+                    sendJsonMessage(request, 409, "No sensor here can be calibrated");
+                    return;
+                  case sensor::Co2CalibrationState::settling:
+                    sendJsonMessage(request, 409, "The sensor needs two minutes of measuring first");
+                    return;
+                  default:
+                    break;
+                  }
+                  sensor::requestCo2Calibration(ppm);
+                  JsonDocument doc;
+                  doc["Message"] = "Calibration requested";
+                  doc["Ppm"] = ppm;
+                  String body;
+                  serializeJson(doc, body);
+                  sendJson(request, 200, body); }),
+                nullptr, collectBody);
+
     // POST and JSON, so a client gets an answer it can parse rather than an
     // HTML meta-refresh page written for a browser that no longer loads it.
     m_Server.on("/restart", HTTP_POST, guarded([](AsyncWebServerRequest *request)
@@ -499,6 +547,10 @@ namespace webpage
                   // the HTTP task would race the loop for the same buses.
                   JsonObject sensors = doc["Sensors"].to<JsonObject>();
                   sensors["AgeSeconds"] = sensor::getCachedValuesAgeSeconds();
+                  const sensor::Co2CalibrationState co2 = sensor::co2CalibrationState();
+                  sensors["Co2Calibration"] = co2 == sensor::Co2CalibrationState::ready      ? "ready"
+                                              : co2 == sensor::Co2CalibrationState::settling ? "settling"
+                                                                                             : "none";
                   JsonArray values = sensors["Values"].to<JsonArray>();
                   for (const auto &entry : sensor::copyCachedValues())
                   {
@@ -538,8 +590,8 @@ namespace webpage
   void CWebPage::registerOptionsRoutes()
   {
     for (const char *path : {"/api/config", "/api/led", "/api/status",
-                             "/api/alarm/test", "/api/button/1", "/api/button/2",
-                             "/restart"})
+                             "/api/alarm/test", "/api/sensors/calibrate", "/api/button/1",
+                             "/api/button/2", "/restart"})
     {
       m_Server.on(path, HTTP_OPTIONS, [](AsyncWebServerRequest *request)
                   { sendJson(request, 200, ""); });
