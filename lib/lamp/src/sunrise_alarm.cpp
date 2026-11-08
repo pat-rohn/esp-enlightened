@@ -93,6 +93,20 @@ void CSunriseAlarm::startTest(double durationSeconds)
     beginSunrise(durationSeconds);
 }
 
+void CSunriseAlarm::requestTest(double durationSeconds)
+{
+    m_RequestedTestMs = static_cast<uint32_t>(durationSeconds * 1000.0);
+}
+
+void CSunriseAlarm::startRequestedTest()
+{
+    const uint32_t requestedMs = m_RequestedTestMs.exchange(0);
+    if (requestedMs != 0)
+    {
+        startTest(requestedMs / 1000.0);
+    }
+}
+
 void CSunriseAlarm::interruptAlarm()
 {
     m_AlarmEndTime = millis();
