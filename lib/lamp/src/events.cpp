@@ -10,14 +10,25 @@
 #include <HTTPClient.h>
 #endif /* ESP32 */
 
+constexpr uint16_t kEventTimeoutMs = 3000;
+
 void CallEvent(String serverPath)
 {
+    if (serverPath.length() == 0 || WiFi.status() != WL_CONNECTED)
+    {
+        Serial.println("Button event not sent: no URL or no WiFi");
+        return;
+    }
     WiFiClient client = WiFiClient();
     HTTPClient http;
 
     Serial.println(serverPath);
 
     http.begin(client, serverPath.c_str());
+    http.setTimeout(kEventTimeoutMs);
+#ifdef ESP32
+    http.setConnectTimeout(kEventTimeoutMs);
+#endif
     Serial.println("Post data");
     int httpResponseCode = http.GET();
 
