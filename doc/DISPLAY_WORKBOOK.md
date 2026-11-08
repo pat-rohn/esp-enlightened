@@ -68,7 +68,7 @@ cut 2-3 and bridge 1-2 again.
 ## Target boards and pins
 
 - **ESP32-S3 (waveshare n8r8)** is the main target. Proposed pins avoid the
-  flash pins 26–32 and the PSRAM pins 33–37 (DESGIN.md §11), and keep the
+  flash pins 26–32 and the PSRAM pins 33–37 (DESIGN.md §11), and keep the
   Arduino S3 default I2C (SDA 8 / SCL 9) for the touch and the existing sensors:
   SCK 12, MOSI 11, CS 10, DC 14, SDA 8, SCL 9, backlight 21.
 - **ESP32 (`featheresp32` env, the ESP32-D0WD-V3 dev board "SweetHome4",
@@ -125,7 +125,7 @@ display/
 `main.cpp` owns `std::unique_ptr<display::CDisplayService>` and creates it in
 `configureDevice()` next to `sunriseAlarm`, only if `DisplayType != 0`.
 
-### Rules it must follow (from DESGIN.md)
+### Rules it must follow (from DESIGN.md)
 
 1. **Only `loop()` touches SPI/I2C.** The async web task never draws. It
    reads/writes state through the existing staged-config / atomic-flag

@@ -147,7 +147,7 @@ Changed or dropped from the plan, and why:
 | `3da4885` | `lib/sensors`, `lib/link`, `lib/uplink`, `lib/display`; fixes `MyWire`, a copy of `Wire` made during static init that the new link order made empty (touch not found) |
 | `6358663` | ESP8266 scope cut: lamp and OTA are ESP32-only (`library.json` platform filter, `src/build_features.h`); lamp and alarm routes answer 503; `/api/status` `Features`; device page and `api_contract.py` follow it |
 | `07ebc96` | Unused PubSubClient dropped; S3 env in CI |
-| `7cc2642` | README code layout and board table, `DESGIN.md` tree, path note in `BUGS.md` |
+| `7cc2642` | README code layout and board table, `DESIGN.md` tree, path note in `BUGS.md` |
 
 Flash after S2: Feather 1,269,965 (+2 KB vs. baseline), S3 1,221,809,
 D1 mini 503,548 (−28 KB). Deviations:
@@ -197,7 +197,7 @@ then the firmware CI fails on the checkout step.
    phase; it keeps the wire contracts unchanged.
 2. Every commit builds `d1_mini_lite` and `featheresp32` and passes the host
    tests. Small commits: one seam or one library per commit.
-3. Keep the rules from `DESGIN.md` and the display workbook: loop-only bus
+3. Keep the rules from `DESIGN.md` and the display workbook: loop-only bus
    access, the web task only stages config, and no blocking work in display
    code.
 4. Record flash and RAM per env before S1 and after each phase (the
@@ -421,7 +421,7 @@ more complex CI. Rejected for now.
 - [ ] S2.8 CI: add `waveshare-esp32-s3-n8r8` to the matrix. Optionally add a
       tiny `apps/ci-libs-only` env per lib that proves it builds without the
       others.
-- [ ] S2.9 Update README (build steps, layout), `DESGIN.md` (architecture
+- [ ] S2.9 Update README (build steps, layout), `DESIGN.md` (architecture
       tree), the display workbook (module paths) and the iot-workspace skill
       (firmware caller paths `src/timeseries/`, `src/logging.cpp`).
 
