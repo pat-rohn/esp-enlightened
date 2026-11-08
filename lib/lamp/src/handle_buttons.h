@@ -4,14 +4,7 @@
 #include <Arduino.h>
 #include "leds_service.h"
 #include "sunrise_alarm.h"
-
-enum class light_level
-{
-    off = 0,
-    low = 1,
-    medium = 2,
-    high = 3
-};
+#include "domain/button_levels.h"
 
 extern light_level level;
 extern unsigned long buttonResetTime;
