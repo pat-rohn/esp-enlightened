@@ -122,6 +122,11 @@ namespace webpage
           sendUnauthorized(request);
           return;
         }
+        if (!http_body::fitsBodyCap(request->contentLength()))
+        {
+          sendJsonMessage(request, 413, "Error: request body too large");
+          return;
+        }
         handler(request);
       };
     }
@@ -132,6 +137,10 @@ namespace webpage
     // http_body::writableChunk (see the reasoning there).
     void collectBody(AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index, size_t total)
     {
+      if (!http_body::fitsBodyCap(total))
+      {
+        return; // guarded() answers 413
+      }
       if (index == 0)
       {
         request->_tempObject = calloc(total + 1, 1);

@@ -378,6 +378,10 @@ def main() -> int:
                 400, "wrong-typed PUT /api/config")
             require_status(
                 request(base_url, "/api/config", "PUT",
+                        {"SensorID": "x" * 5000}, args.token),
+                413, "too large PUT /api/config")
+            require_status(
+                request(base_url, "/api/config", "PUT",
                         {"SunriseSettings": {"Monday": {"AlarmTime": "25:00"}}},
                         args.token),
                 400, "invalid alarm time PUT /api/config")

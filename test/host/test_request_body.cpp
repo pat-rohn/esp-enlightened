@@ -108,3 +108,10 @@ void test_writable_chunk_never_reaches_the_terminating_byte()
         }
     }
 }
+
+void test_body_cap_allows_a_full_config_and_refuses_more()
+{
+    TEST_ASSERT_TRUE(http_body::fitsBodyCap(0));
+    TEST_ASSERT_TRUE(http_body::fitsBodyCap(http_body::kMaxBodyBytes));
+    TEST_ASSERT_FALSE(http_body::fitsBodyCap(http_body::kMaxBodyBytes + 1));
+}

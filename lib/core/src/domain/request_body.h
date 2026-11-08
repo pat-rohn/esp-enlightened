@@ -5,6 +5,15 @@
 
 namespace http_body
 {
+    // A full config is about 2 KB. Anything larger is not buffered and is
+    // answered with 413, so one request cannot take the heap.
+    constexpr size_t kMaxBodyBytes = 4096;
+
+    inline bool fitsBodyCap(size_t contentLength)
+    {
+        return contentLength <= kMaxBodyBytes;
+    }
+
     // How much of an incoming body chunk may be written into a buffer that was
     // sized from the request's Content-Length.
     //
