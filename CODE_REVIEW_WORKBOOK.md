@@ -388,7 +388,16 @@ weak WiFi) where it matters.
       `POST /api/sensors/calibrate` answers 409 (no SCD30) and 400 (bad `Ppm`,
       not JSON). **None of this has met real sensors**: see "Checks left for
       you" below.
-- [ ] **P6 MQTT (D3 note in the README, B20, B21, R19).**
+- [x] **P6 MQTT (D3 note in the README, B20, B21, R19).** `set` and `switch`
+      had no users anywhere in the repos, so they are not subscribed any more.
+      Results on 2026-11-08:
+      - **`test/integration/mqtt_light.py`, flamelight, real broker:** 8 failures
+        on the P5 firmware, all 12 checks pass now. This also covers two items
+        left open earlier: `json/status` after a web request (R3), and after
+        button 1 stops a sunrise (M15).
+      - **R19:** health reaches the broker every minute from flamelight and
+        SweetHome4, and SweetHome4 sent no HTTP health post in over 2 minutes.
+      - **Not tested:** Home Assistant itself.
 - [ ] **P7 Cleanup (section 7) and `BUGS.md`:** fold its open items into this
       workbook so there is one list, then remove `BUGS.md` and update what
       refers to it.
@@ -424,8 +433,8 @@ button.
 - [ ] Button 2 still calls its URL.
 - [ ] The device page: sliders, modes, alarm test.
 - [ ] Colorful mode runs at the old speed.
-- [ ] Home Assistant follows a light change from the app, and a sunrise stopped
-      with the button.
+- [ ] Home Assistant shows the light as it is, after a change from the app and a
+      sunrise stopped with the button (the MQTT messages themselves are checked).
 
 ## Decisions (2026-11-08)
 

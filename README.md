@@ -1,6 +1,8 @@
 # ESP32 / ESP8266 Project for using sensors and LED-Strips (WS28xx)
 Small PlatformIO project reading out multiple sensors or controlling LEDs using WS28xx.
-Sensor data can be sent via HTTP request or MQTT. A simple backend written in Go exists:
+Sensor data can be sent via HTTP request or MQTT. MQTT is live-only: readings
+taken while the broker is away are dropped, where HTTP keeps the last 30 per
+series. A simple backend written in Go exists:
 [go-iotserver](https://github.com/pat-rohn/go-iotedge)
 
 ## Get Started
