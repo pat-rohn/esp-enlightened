@@ -47,7 +47,6 @@ namespace configman
     void setConfig(Configuration config);
 
     Configuration readConfig();
-    String readConfigAsString();
     bool saveConfig(const Configuration *config);
     // Validate and stage a config update from any task (e.g. async web
     // handlers). Optionally returns the serialized form of the staged config,

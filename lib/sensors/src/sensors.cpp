@@ -874,19 +874,6 @@ namespace sensor
             Serial.println("Sensor SCD30.");
             initSCD30();
         }
-        else if (address == 0x58)
-        {
-            /*Serial.println("Sensor SGP30.");
-        Serial.print("Init SGP30 CO2 / TVOC");
-        m_SensorTypes["sgp30"] = SensorType::sgp30;
-        if (!sgp.begin(&MyWire))
-        {
-            Serial.println("Init SGP30 Failed");
-        };
-        Serial.print(sgp.serialnumber[0], HEX);
-        Serial.print(sgp.serialnumber[1], HEX);
-        Serial.println(sgp.serialnumber[2], HEX);*/
-        }
     }
 
     void calibrateSCD30(int referencePpm)

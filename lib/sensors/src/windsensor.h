@@ -9,7 +9,6 @@
 */
 namespace windsensor
 {
-    double getValue();
     double getClicks();
     std::pair<double, double> getSpeed();
     double getPeak();

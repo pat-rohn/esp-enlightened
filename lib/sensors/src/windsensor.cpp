@@ -20,11 +20,6 @@ namespace windsensor
     unsigned long lastTime = 0;
     unsigned long lastClickCount = 0;
 
-    double getValue()
-    {
-        return getFactor() * clickCounter;
-    }
-
     double getClicks()
     {
         return clickCounter;

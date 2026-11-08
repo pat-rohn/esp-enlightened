@@ -20,7 +20,6 @@ LedStrip::LedStrip(uint8_t pin, int nrOfPixels) : m_Pixels(max(0, nrOfPixels), p
     m_SunriseDuration = 2 * 60;
     m_Factor = 0.35;
     m_LEDMode = LEDModes::on;
-    m_LedColor = LEDColor::white;
     m_NrOfPixels = max(0, nrOfPixels);
     m_UseAllLEDs = true;
     Serial.printf("LedStrip with pin %d (%d)\n", pin, nrOfPixels);
@@ -132,23 +131,6 @@ void LedStrip::updateLEDs(bool allAtOnce, bool ignoreOnNothingChanged /*false*/)
     }
 }
 
-void LedStrip::applyColorSmoothly()
-{
-    double currentFactor = m_Factor;
-    m_Factor = 0.1;
-
-    for (double f = 0; f < currentFactor; f = f + 0.02)
-    {
-        m_Factor = f;
-        updateLEDs(true, true);
-        delay(50);
-    }
-
-    m_Factor = currentFactor;
-
-    updateLEDs(true);
-}
-
 void LedStrip::fancy()
 {
     Serial.println("fancy");
@@ -220,15 +202,6 @@ void LedStrip::sunriseMode()
     //               m_SunriseDuration, m_CurrentColor[0], m_CurrentColor[1], m_CurrentColor[2]);
 
     updateLEDs(true, true);
-}
-
-void LedStrip::showError()
-{
-    m_LedColor = LEDColor::red;
-    updateLEDs(false);
-    delay(5000);
-    m_LedColor = LEDColor::white;
-    updateLEDs(false);
 }
 
 int LedStrip::runModeAction()
