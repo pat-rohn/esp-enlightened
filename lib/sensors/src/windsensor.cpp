@@ -32,7 +32,7 @@ namespace windsensor
         double diffTime = (millis() - lastTime) / 1000.0;
         lastClickCount = clicks;
         lastTime = millis();
-        std::pair<double, double> res = std::make_pair(diff / diffTime, getPeak());
+        std::pair<double, double> res = std::make_pair(diffTime > 0.0 ? diff / diffTime : 0.0, getPeak());
         shortestPeakInterval = kNoPeakInterval;
         return res;
     }
