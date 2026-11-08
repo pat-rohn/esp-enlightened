@@ -130,6 +130,11 @@ void CSunriseAlarm::stopSunrise()
 {
     m_IsAlarmActive = false;
     m_LedStrip->m_LEDMode = LedStrip::LEDModes::off;
+    // Not after a button stopped it: the button is the last writer then.
+    if (m_LedStrip->m_Owner == LedStrip::LEDOwner::sunrise)
+    {
+        m_LedStrip->m_Owner = LedStrip::LEDOwner::manual;
+    }
 
     m_LedStrip->applyModeAndColor();
 }
