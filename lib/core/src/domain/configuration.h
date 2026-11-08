@@ -115,6 +115,16 @@ namespace configuration
         }
     };
 
+    // Limits for numeric settings, enforced when a config is parsed.
+    constexpr int kPinNone = -1;
+    constexpr int kPinMax = 48; // ESP32-S3 has the highest GPIO number
+    constexpr int kLedsNone = -1;
+    constexpr int kLedsMax = 500;
+    constexpr int kDeepSleepOff = -1;
+    constexpr int kDeepSleepMax = 86400;
+    constexpr int kBufferedValuesMax = 30; // the upload buffer keeps 30 per series
+    constexpr int kMeasureIntervalMax = 7199; // below 2 hours
+
     struct Configuration
     {
         bool IsConfigured;

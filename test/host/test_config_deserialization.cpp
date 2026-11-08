@@ -852,6 +852,112 @@ void test_an_unreadable_stored_config_is_kept_before_defaults_replace_it()
   TEST_ASSERT_NOT_EQUAL(std::string("<unreadable>"), std::string(storedSensorID().c_str()));
 }
 
+namespace
+{
+  struct RangeCase
+  {
+    const char *field;
+    long long low;
+    long long high;
+  };
+
+  const RangeCase kRangeCases[] = {
+      {"NumberOfLEDs", -1, 500},
+      {"MeasureInterval", 1, 7199},
+      {"BufferedValues", 1, 30},
+      {"DeepSleepTime", -1, 86400},
+      {"MQTTPort", 1, 65535},
+      {"LEDPin", -1, 48},
+      {"Button1", -1, 48},
+      {"OneWirePin", -1, 48},
+      {"DisplaySCK", -1, 48},
+  };
+
+  std::string fieldJson(const char *field, long long value)
+  {
+    return std::string("{\"") + field + "\":" + std::to_string(value) + "}";
+  }
+}
+
+void test_config_numbers_are_accepted_up_to_their_limits()
+{
+  const configman::Configuration existing;
+  for (const RangeCase &range : kRangeCases)
+  {
+    for (const long long value : {range.low, range.high})
+    {
+      String error;
+      const auto result = configuration::deserializeConfig(
+          fieldJson(range.field, value).c_str(), existing, configuration::ParseMode::Strict, &error);
+      TEST_ASSERT_TRUE_MESSAGE(result.first, range.field);
+      TEST_ASSERT_TRUE_MESSAGE(error.isEmpty(), range.field);
+    }
+  }
+}
+
+void test_config_numbers_outside_their_limits_are_refused_by_name()
+{
+  const configman::Configuration existing;
+  for (const RangeCase &range : kRangeCases)
+  {
+    for (const long long value : {range.low - 1, range.high + 1})
+    {
+      String error;
+      const auto result = configuration::deserializeConfig(
+          fieldJson(range.field, value).c_str(), existing, configuration::ParseMode::Strict, &error);
+      TEST_ASSERT_FALSE_MESSAGE(result.first, range.field);
+      TEST_ASSERT_TRUE_MESSAGE(std::string(error.c_str()).find(range.field) != std::string::npos,
+                               range.field);
+    }
+  }
+}
+
+void test_a_number_too_large_for_an_int_is_refused()
+{
+  const configman::Configuration existing;
+  String error;
+  const auto result = configuration::deserializeConfig(
+      R"({"NumberOfLEDs":1e12})", existing, configuration::ParseMode::Strict, &error);
+  TEST_ASSERT_FALSE(result.first);
+}
+
+void test_light_channels_are_limited_to_a_byte()
+{
+  const configman::Configuration existing;
+  String error;
+  const auto result = configuration::deserializeConfig(
+      R"({"LightLow":{"Red":256}})", existing, configuration::ParseMode::Strict, &error);
+  TEST_ASSERT_FALSE(result.first);
+  TEST_ASSERT_TRUE(std::string(error.c_str()).find("Red") != std::string::npos);
+}
+
+// The boot loop: a stored strip this large would crash the device on every
+// start, so it must not survive reading the file.
+void test_a_stored_number_out_of_range_falls_back_instead_of_boot_looping()
+{
+  configman::Configuration existing;
+  existing.MeasureInterval = 45;
+  const auto result = configuration::deserializeConfig(
+      R"({"NumberOfLEDs":100000,"MeasureInterval":0,"SensorID":"Kept"})", existing,
+      configuration::ParseMode::Lenient);
+  TEST_ASSERT_TRUE(result.first);
+  TEST_ASSERT_EQUAL_INT(existing.NumberOfLEDs, result.second.NumberOfLEDs);
+  TEST_ASSERT_EQUAL_INT(45, result.second.MeasureInterval);
+  TEST_ASSERT_EQUAL_STRING("Kept", result.second.SensorID.c_str());
+}
+
+// A partial write must not be refused because of a field it did not send.
+void test_an_absent_field_is_not_range_checked()
+{
+  configman::Configuration existing;
+  existing.NumberOfLEDs = 100000;
+  String error;
+  const auto result = configuration::deserializeConfig(
+      R"({"SensorID":"New"})", existing, configuration::ParseMode::Strict, &error);
+  TEST_ASSERT_TRUE(result.first);
+  TEST_ASSERT_TRUE(error.isEmpty());
+}
+
 void test_reading_a_stored_file_returns_it_unchanged()
 {
   resetStore();
