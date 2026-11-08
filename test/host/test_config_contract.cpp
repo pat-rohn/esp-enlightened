@@ -164,6 +164,7 @@ void test_partial_light_fixture_preserves_the_m6_regression_case()
 }
 
 void test_reading_a_stored_file_returns_it_unchanged();
+void test_body_cap_allows_a_full_config_and_refuses_more();
 void test_cached_values_are_copied_and_aged();
 void test_web_task_reads_while_loop_replaces_config_and_readings();
 
@@ -258,6 +259,7 @@ int main()
   RUN_TEST(test_a_config_that_never_saves_is_applied_until_restart_without_touching_the_file);
   RUN_TEST(test_an_unreadable_stored_config_is_kept_before_defaults_replace_it);
   RUN_TEST(test_reading_a_stored_file_returns_it_unchanged);
+  RUN_TEST(test_body_cap_allows_a_full_config_and_refuses_more);
   RUN_TEST(test_cached_values_are_copied_and_aged);
   RUN_TEST(test_web_task_reads_while_loop_replaces_config_and_readings);
   return UNITY_END();
