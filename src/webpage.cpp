@@ -96,6 +96,7 @@ namespace webpage
     // token in. It is a static asset and discloses nothing.
     bool isAuthorized(AsyncWebServerRequest *request)
     {
+      configman::ReadLock lock;
       const String &token = configman::getConfig().ApiToken;
       if (token.length() == 0)
       {
@@ -227,8 +228,11 @@ namespace webpage
   {
     m_Server.on("/api/config", HTTP_GET, guarded([](AsyncWebServerRequest *request)
                                                  {
-                  const auto& config = configman::getConfig();
-                  const String body = configman::serializeConfig(&config);
+                  String body;
+                  {
+                    configman::ReadLock lock;
+                    body = configman::serializeConfig(&configman::getConfig());
+                  }
                   if (body.isEmpty())
                   {
                     sendJsonMessage(request, 503, "Out of memory, try again");
@@ -330,7 +334,12 @@ namespace webpage
                     sendJsonMessage(request, 503, "Alarm is not available on this device");
                     return;
                   }
-                  if (configman::getConfig().NumberOfLEDs <= 0)
+                  bool hasLeds;
+                  {
+                    configman::ReadLock lock;
+                    hasLeds = configman::getConfig().NumberOfLEDs > 0;
+                  }
+                  if (!hasLeds)
                   {
                     sendJsonMessage(request, 409,
                                     "No LEDs are configured, so there is nothing to show");
@@ -386,8 +395,15 @@ namespace webpage
                   doc["UpTimeSeconds"] = millis() / 1000;
                   doc["FreeHeap"] = ESP.getFreeHeap();
 
-                  const auto &config = configman::getConfig();
-                  doc["SensorID"] = config.SensorID;
+                  bool hasStrip;
+                  bool alarmActivated;
+                  {
+                    configman::ReadLock lock;
+                    const auto &config = configman::getConfig();
+                    doc["SensorID"] = config.SensorID;
+                    hasStrip = config.NumberOfLEDs > 0;
+                    alarmActivated = config.AlarmSettings.IsActivated;
+                  }
 
                   // What this firmware build can do, independent of what is
                   // configured. Clients hide controls for missing features; a
@@ -435,7 +451,7 @@ namespace webpage
                   // Owner is why a client can state what is driving the strip
                   // rather than inferring it; see LedStrip::LEDOwner.
                   JsonObject light = doc["Light"].to<JsonObject>();
-                  light["HasStrip"] = config.NumberOfLEDs > 0;
+                  light["HasStrip"] = hasStrip;
                   if (m_LedStrip != nullptr)
                   {
                     LedStrip *strip = m_LedStrip;
@@ -449,7 +465,7 @@ namespace webpage
                   }
 
                   JsonObject alarm = doc["Alarm"].to<JsonObject>();
-                  alarm["IsActivated"] = config.AlarmSettings.IsActivated;
+                  alarm["IsActivated"] = alarmActivated;
 #if HAS_LAMP
                   alarm["IsRunning"] =
                       m_SunriseAlarm != nullptr && m_SunriseAlarm->isRunning();
@@ -462,7 +478,7 @@ namespace webpage
                   JsonObject sensors = doc["Sensors"].to<JsonObject>();
                   sensors["AgeSeconds"] = sensor::getCachedValuesAgeSeconds();
                   JsonArray values = sensors["Values"].to<JsonArray>();
-                  for (const auto &entry : sensor::getCachedValues())
+                  for (const auto &entry : sensor::copyCachedValues())
                   {
                     if (!entry.second.isValid)
                     {

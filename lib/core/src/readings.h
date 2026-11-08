@@ -26,7 +26,10 @@ namespace sensor
     // loop caches what it last measured and /api/status serves that instead.
     // Readings are at most MeasureInterval old, which is what they are anyway.
     void cacheValues(const std::map<String, SensorData> &values);
+    // For loop() only: this is the map loop() replaces.
     const std::map<String, SensorData> &getCachedValues();
+    // For any task.
+    std::map<String, SensorData> copyCachedValues();
     // Seconds since the cache was filled, or -1 when nothing has been measured.
     long getCachedValuesAgeSeconds();
 }

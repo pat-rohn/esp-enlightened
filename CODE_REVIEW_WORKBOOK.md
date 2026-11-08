@@ -308,9 +308,21 @@ Each step: one commit, all envs build, host tests pass. Device check on
 flamelight (S3), AnnaLight (Feather, buttons) and SweetHome4 (sensors,
 weak WiFi) where it matters.
 
-- [ ] **P1 Concurrency (R1, R2):** a `configman` mutex and snapshot, a locked
-      readings cache. Device check: `config_save.py` and a status hammer in
-      parallel for 10 minutes, no reset.
+- [x] **P1 Concurrency (R1, R2):** a `configman` lock (`ReadLock`, no snapshot
+      copy: only `loop()` writes, so only the web task needs it) and a locked
+      readings cache (`copyCachedValues()`). Results on 2026-11-08:
+      - **ThreadSanitizer, host:** `test_web_task_reads_while_loop_replaces_config_and_readings`
+        built with `-fsanitize=thread` gives 0 races, and 255 with the lock
+        disabled. The normal host run does not use the sanitizer.
+      - **flamelight (10 min, `task_safety.py`):** 193 saves, 39,395 reads,
+        1 read error, no restart, heap back to 219,896. `config_save.py` and
+        `api_contract.py --mutations` pass. It has no sensors, so this covers
+        R1 only.
+      - **SweetHome4 (10 min, -90 dBm):** no restart, heap min 118,616, back
+        above 132,000. WiFi let only 53 reads and 4 saves through (373 read
+        errors, 42 save errors), so this is weak evidence for R2 on a device;
+        ThreadSanitizer is the main proof. OTA failed twice at this signal
+        level, so it was flashed over USB.
 - [ ] **P2 Robustness (R4, R12, M9, R13):** body cap, config ranges with
       host tests and schema limits, strip size guard, buffered file read.
 - [ ] **P3 Loop blocking, then R3 (R5 to R10, R3):** I2C scan delays, MQTT

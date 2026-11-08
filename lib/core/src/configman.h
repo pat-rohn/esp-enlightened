@@ -6,6 +6,7 @@
 #include <Arduino.h>
 #include "domain/configuration.h"
 #include "domain/configuration_codec.h"
+#include "task_lock.h"
 
 namespace configman
 {
@@ -29,7 +30,20 @@ namespace configman
 
     void begin();
 
+    // Only loop() replaces the config, so loop() may read this freely. Any
+    // other task (the web handlers) must hold a ReadLock while it uses the
+    // reference, and must not call stageConfig() while holding it.
     const Configuration& getConfig();
+    extern TaskMutex configMutex;
+    class ReadLock
+    {
+    public:
+        ReadLock() : m_Lock(configMutex) {}
+
+    private:
+        TaskLock m_Lock;
+    };
+
     void setConfig(Configuration config);
 
     Configuration readConfig();
