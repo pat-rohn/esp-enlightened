@@ -449,6 +449,8 @@ Not flashed: the D1 mini, AnnaLight, DisplayTest, SweetHome1 and PaddyLight.
 Update, 2026-11-09: PaddyLight, DisplayTest, flamelight, AnnaLight and SweetHome4
 now run `c1f018c`, config unchanged. Still on old firmware, both need USB:
 SweetHome3 (the D1 mini, `e1076a6`) and SweetHome1 (`0a7dcd1`).
+Later the same day SweetHome1 was flashed over USB (4 MB chip, built for 1 MB, config kept),
+so only SweetHome3 is left on old firmware. All seven devices are set to the new WiFi `enlighten`.
 
 ## Follow-ups after P7 (2026-11-08)
 
