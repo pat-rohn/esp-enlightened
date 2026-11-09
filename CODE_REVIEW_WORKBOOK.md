@@ -446,6 +446,19 @@ is at 97.5%, so little room is left there.
 
 Not flashed: the D1 mini, AnnaLight, DisplayTest, SweetHome1 and PaddyLight.
 
+Update, 2026-11-09: PaddyLight, DisplayTest, flamelight, AnnaLight and SweetHome4
+now run `c1f018c`, config unchanged. Still on old firmware, both need USB:
+SweetHome3 (the D1 mini, `e1076a6`) and SweetHome1 (`0a7dcd1`).
+Later the same day SweetHome1 was flashed over USB (4 MB chip, built for 1 MB, config kept),
+and SweetHome3 too (also 4 MB on a 1 MB build, config kept), so every device runs the new firmware.
+Checked on all seven: `api_contract.py` passes, health reaches the broker; flamelight
+`mqtt_light.py` passes; SweetHome4 now takes OTA (-44 dBm on `enlighten`).
+
+2026-11-11: `ecb785c` drops the MH-Z19 warm-up values (10000 ppm, then 0), host test
+added, 133 pass, all four boards build. Not flashed yet: SweetHome3 needs the FLASH
+button for USB. AnnaLight now uses `frick-server.local:3004` and the MQTT topic
+`frick/bedroom/annalight/`; `mqtt_light.py` passes on it. All seven devices are set to the new WiFi `enlighten`.
+
 ## Follow-ups after P7 (2026-11-08)
 
 Section 9 worked through. The first reading and the web server now come before any
@@ -484,7 +497,8 @@ button.
       pair keeps the BMP280's temperature.
 - [ ] **Rain and wind sensors:** clicks count, no crash during a config save; the
       wind peak looks sensible.
-- [ ] **MH-Z19:** the version prints cleanly in the serial log.
+- [x] **MH-Z19:** the version prints cleanly in the serial log. (SweetHome3, 2026-11-09:
+      "Firmware Version: 04.43"; the old firmware printed `0443` followed by garbage.)
 - [ ] **DS18B20:** unplug a probe: its temperature disappears instead of -127.
 - [ ] **Campfire on a strip over 256 LEDs**, if you have one.
 
