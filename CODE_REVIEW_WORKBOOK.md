@@ -446,6 +446,10 @@ is at 97.5%, so little room is left there.
 
 Not flashed: the D1 mini, AnnaLight, DisplayTest, SweetHome1 and PaddyLight.
 
+Update, 2026-11-09: PaddyLight, DisplayTest, flamelight, AnnaLight and SweetHome4
+now run `c1f018c`, config unchanged. Still on old firmware, both need USB:
+SweetHome3 (the D1 mini, `e1076a6`) and SweetHome1 (`0a7dcd1`).
+
 ## Follow-ups after P7 (2026-11-08)
 
 Section 9 worked through. The first reading and the web server now come before any
