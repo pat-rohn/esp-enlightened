@@ -450,7 +450,9 @@ Update, 2026-11-09: PaddyLight, DisplayTest, flamelight, AnnaLight and SweetHome
 now run `c1f018c`, config unchanged. Still on old firmware, both need USB:
 SweetHome3 (the D1 mini, `e1076a6`) and SweetHome1 (`0a7dcd1`).
 Later the same day SweetHome1 was flashed over USB (4 MB chip, built for 1 MB, config kept),
-and SweetHome3 too (also 4 MB on a 1 MB build, config kept), so every device runs the new firmware. All seven devices are set to the new WiFi `enlighten`.
+and SweetHome3 too (also 4 MB on a 1 MB build, config kept), so every device runs the new firmware.
+Checked on all seven: `api_contract.py` passes, health reaches the broker; flamelight
+`mqtt_light.py` passes; SweetHome4 now takes OTA (-44 dBm on `enlighten`). All seven devices are set to the new WiFi `enlighten`.
 
 ## Follow-ups after P7 (2026-11-08)
 
@@ -490,7 +492,8 @@ button.
       pair keeps the BMP280's temperature.
 - [ ] **Rain and wind sensors:** clicks count, no crash during a config save; the
       wind peak looks sensible.
-- [ ] **MH-Z19:** the version prints cleanly in the serial log.
+- [x] **MH-Z19:** the version prints cleanly in the serial log. (SweetHome3, 2026-11-09:
+      "Firmware Version: 04.43"; the old firmware printed `0443` followed by garbage.)
 - [ ] **DS18B20:** unplug a probe: its temperature disappears instead of -127.
 - [ ] **Campfire on a strip over 256 LEDs**, if you have one.
 
