@@ -1,6 +1,7 @@
 #include "sensors.h"
 #include "domain/co2_calibration.h"
 #include "domain/sht30_decode.h"
+#include "domain/mhz19_reading.h"
 #include <algorithm>
 #ifdef ESP32
 #include <esp_system.h>
@@ -570,11 +571,11 @@ namespace sensor
         std::array<SensorData, 3> sensorData;
         sensorData.fill(SensorData());
         int CO2 = myMHZ19.getCO2();
+        const bool readOk = myMHZ19.errorCode == RESULT_OK;
 
-        Serial.print("CO2 (ppm): ");
-        Serial.println(CO2);
+        Serial.printf("CO2 (ppm): %d%s\n", CO2, readOk ? "" : " (read failed)");
 
-        if (CO2 > 0)
+        if (mhz19::isMeasurement(readOk, CO2))
         {
             sensorData[0].isValid = true;
             sensorData[0].value = CO2;

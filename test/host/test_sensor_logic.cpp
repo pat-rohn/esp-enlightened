@@ -6,6 +6,7 @@
 #include "domain/co2_calibration.h"
 #include "domain/sht30_decode.h"
 #include "domain/wind_peak.h"
+#include "domain/mhz19_reading.h"
 
 void test_sht30_decodes_a_measurement()
 {
@@ -108,4 +109,14 @@ void test_co2_request_needs_a_ready_sensor()
   TEST_ASSERT_EQUAL_INT(450, sensor::takeRequestedCo2Ppm());
   TEST_ASSERT_EQUAL_INT(0, sensor::takeRequestedCo2Ppm());
   sensor::setCo2CalibrationState(sensor::Co2CalibrationState::none);
+}
+
+void test_mhz19_warm_up_values_are_not_measurements()
+{
+  TEST_ASSERT_TRUE(mhz19::isMeasurement(true, 756));
+  TEST_ASSERT_TRUE(mhz19::isMeasurement(true, 9999));
+  TEST_ASSERT_FALSE(mhz19::isMeasurement(true, 10000));
+  TEST_ASSERT_FALSE(mhz19::isMeasurement(true, 0));
+  TEST_ASSERT_FALSE(mhz19::isMeasurement(true, -1));
+  TEST_ASSERT_FALSE(mhz19::isMeasurement(false, 756));
 }
