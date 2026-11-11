@@ -452,7 +452,12 @@ SweetHome3 (the D1 mini, `e1076a6`) and SweetHome1 (`0a7dcd1`).
 Later the same day SweetHome1 was flashed over USB (4 MB chip, built for 1 MB, config kept),
 and SweetHome3 too (also 4 MB on a 1 MB build, config kept), so every device runs the new firmware.
 Checked on all seven: `api_contract.py` passes, health reaches the broker; flamelight
-`mqtt_light.py` passes; SweetHome4 now takes OTA (-44 dBm on `enlighten`). All seven devices are set to the new WiFi `enlighten`.
+`mqtt_light.py` passes; SweetHome4 now takes OTA (-44 dBm on `enlighten`).
+
+2026-11-11: `ecb785c` drops the MH-Z19 warm-up values (10000 ppm, then 0), host test
+added, 133 pass, all four boards build. Not flashed yet: SweetHome3 needs the FLASH
+button for USB. AnnaLight now uses `frick-server.local:3004` and the MQTT topic
+`frick/bedroom/annalight/`; `mqtt_light.py` passes on it. All seven devices are set to the new WiFi `enlighten`.
 
 ## Follow-ups after P7 (2026-11-08)
 
