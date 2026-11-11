@@ -191,6 +191,7 @@ void test_button_turns_on_from_off_whatever_the_pause();
 void test_sht30_decodes_a_measurement();
 void test_sht30_refuses_a_bad_crc();
 void test_wind_peak_comes_from_the_shortest_interval();
+void test_mhz19_warm_up_values_are_not_measurements();
 void test_co2_replug_waits_for_the_sensor_to_settle();
 void test_co2_restart_does_not_calibrate();
 void test_co2_replug_skips_air_that_is_not_fresh();
@@ -327,6 +328,7 @@ int main()
   RUN_TEST(test_sht30_decodes_a_measurement);
   RUN_TEST(test_sht30_refuses_a_bad_crc);
   RUN_TEST(test_wind_peak_comes_from_the_shortest_interval);
+  RUN_TEST(test_mhz19_warm_up_values_are_not_measurements);
   RUN_TEST(test_co2_replug_waits_for_the_sensor_to_settle);
   RUN_TEST(test_co2_restart_does_not_calibrate);
   RUN_TEST(test_co2_replug_skips_air_that_is_not_fresh);
