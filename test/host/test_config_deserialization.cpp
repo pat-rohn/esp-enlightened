@@ -472,6 +472,11 @@ void test_hardware_and_network_changes_need_a_restart()
   configuration::Configuration tokenChange = current;
   tokenChange.ApiToken = "fresh-token";
   TEST_ASSERT_TRUE(configuration::requiresRestart(current, tokenChange));
+
+  // Applied at boot, so Home Assistant's rain total restarts from 0.
+  configuration::Configuration rainChange = current;
+  rainChange.RainMmPerClick = 0.2794;
+  TEST_ASSERT_TRUE(configuration::requiresRestart(current, rainChange));
 }
 
 void test_an_unchanged_config_needs_no_restart()
@@ -906,6 +911,33 @@ namespace
   {
     return std::string("{\"") + field + "\":" + std::to_string(value) + "}";
   }
+}
+
+void test_rain_mm_per_click_is_a_positive_factor()
+{
+  const configman::Configuration existing;
+  TEST_ASSERT_EQUAL_DOUBLE(configuration::kDefaultRainMmPerClick, existing.RainMmPerClick);
+  for (const char *json : {"{\"RainMmPerClick\":0.2794}", "{\"RainMmPerClick\":10}"})
+  {
+    String error;
+    const auto result = configuration::deserializeConfig(
+        json, existing, configuration::ParseMode::Strict, &error);
+    TEST_ASSERT_TRUE_MESSAGE(result.first, json);
+    TEST_ASSERT_TRUE_MESSAGE(error.isEmpty(), json);
+  }
+  for (const char *json : {"{\"RainMmPerClick\":0}", "{\"RainMmPerClick\":-0.2}",
+                           "{\"RainMmPerClick\":10.5}", "{\"RainMmPerClick\":\"0.2\"}"})
+  {
+    String error;
+    const auto result = configuration::deserializeConfig(
+        json, existing, configuration::ParseMode::Strict, &error);
+    TEST_ASSERT_FALSE_MESSAGE(result.first, json);
+    TEST_ASSERT_TRUE_MESSAGE(error.indexOf("RainMmPerClick") >= 0, json);
+  }
+  String error;
+  const auto kept = configuration::deserializeConfig(
+      "{\"RainMmPerClick\":0.2794}", existing, configuration::ParseMode::Strict, &error);
+  TEST_ASSERT_DOUBLE_WITHIN(1e-6, 0.2794, kept.second.RainMmPerClick);
 }
 
 void test_config_numbers_are_accepted_up_to_their_limits()

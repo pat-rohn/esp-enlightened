@@ -58,6 +58,7 @@ public:
   bool operator!=(const String &other) const { return value_ != other.value_; }
 
   size_t length() const { return value_.length(); }
+  bool startsWith(const String &prefix) const { return value_.rfind(prefix.value_, 0) == 0; }
   bool isEmpty() const { return value_.empty(); }
   int lastIndexOf(char value) const
   {

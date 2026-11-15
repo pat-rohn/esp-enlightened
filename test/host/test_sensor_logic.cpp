@@ -7,6 +7,7 @@
 #include "domain/sht30_decode.h"
 #include "domain/wind_peak.h"
 #include "domain/mhz19_reading.h"
+#include "ha_metric.h"
 
 void test_sht30_decodes_a_measurement()
 {
@@ -119,4 +120,25 @@ void test_mhz19_warm_up_values_are_not_measurements()
   TEST_ASSERT_FALSE(mhz19::isMeasurement(true, 0));
   TEST_ASSERT_FALSE(mhz19::isMeasurement(true, -1));
   TEST_ASSERT_FALSE(mhz19::isMeasurement(false, 756));
+}
+
+void test_rain_is_a_growing_total_in_mm_for_home_assistant()
+{
+  const ha_metric::Meta rain = ha_metric::metaFor("Rain");
+  TEST_ASSERT_EQUAL_STRING("mm", rain.unit);
+  TEST_ASSERT_EQUAL_STRING("precipitation", rain.deviceClass);
+  TEST_ASSERT_EQUAL_STRING("total_increasing", rain.stateClass);
+}
+
+void test_other_metrics_stay_measurements()
+{
+  const ha_metric::Meta co2 = ha_metric::metaFor("CO2");
+  TEST_ASSERT_EQUAL_STRING("ppm", co2.unit);
+  TEST_ASSERT_EQUAL_STRING("measurement", co2.stateClass);
+  TEST_ASSERT_EQUAL_STRING("temperature", ha_metric::metaFor("Temperature2").deviceClass);
+  // Per-interval click counts have no unit or class in Home Assistant.
+  const ha_metric::Meta clicks = ha_metric::metaFor("WaterClicks");
+  TEST_ASSERT_NULL(clicks.unit);
+  TEST_ASSERT_NULL(clicks.deviceClass);
+  TEST_ASSERT_EQUAL_STRING("measurement", clicks.stateClass);
 }

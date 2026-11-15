@@ -1,10 +1,5 @@
 #include "watersensor.h"
 #include <Arduino.h>
-/*
-
-
-
-*/
 
 namespace watersensor
 {
@@ -20,6 +15,11 @@ namespace watersensor
         double clicks = count - lastClickCount;
         lastClickCount = count;
         return clicks;
+    }
+
+    uint32_t getTotalClicks()
+    {
+        return clickCounter;
     }
 
     // No Serial in here: it can crash the ESP32, for instance when a click
@@ -41,15 +41,6 @@ namespace watersensor
         Serial.println(pin);
         pinMode(pin, INPUT);
         attachInterrupt(digitalPinToInterrupt(pin), detectRainClick, RISING);
-    }
-
-    double getFactor()
-    {
-        double areaX = 0.110;
-        double areaY = 0.055;
-        double testVolume = 0.2;
-        double clicks = 200; // test1 188
-        return 1.0 / (clicks / testVolume / (areaX * areaY));
     }
 
 };

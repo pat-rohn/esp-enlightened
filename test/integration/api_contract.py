@@ -22,7 +22,7 @@ REQUIRED_CONFIG_FIELDS = {
     "IsConfigured", "ServerAddress", "SensorID", "WiFiName",
     "HasWiFiPassword", "HasApiToken", "HasIngestToken",
     "DhtPin", "SerialRX", "SerialTX", "AnalogSensorPin0", "AnalogSensorPin1",
-    "WindSensorPin", "RainfallSensorPin", "LEDPin", "OneWirePin",
+    "WindSensorPin", "RainfallSensorPin", "RainMmPerClick", "LEDPin", "OneWirePin",
     "Button1", "Button2", "Button2GetURL", "NumberOfLEDs",
     "FindSensors", "IsOfflineMode", "ShowWebpage",
     "UseMQTT", "MQTTTopic", "MQTTPort",
