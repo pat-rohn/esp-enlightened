@@ -52,8 +52,23 @@ namespace configman
     int failedApplies = 0;
     unsigned long lastFailedApply = 0;
 
-    void begin()
+    String generatedDefaultSensorID;
+
+    Configuration defaults()
     {
+        Configuration conf;
+        if (!generatedDefaultSensorID.isEmpty())
+        {
+            conf.SensorID = generatedDefaultSensorID;
+        }
+        return conf;
+    }
+
+    void begin(const String &generatedSensorID)
+    {
+        generatedDefaultSensorID = generatedSensorID;
+        // A stored config without a SensorID is read on top of this.
+        replaceConfig(defaults());
         configstore::begin();
     }
 
@@ -73,11 +88,11 @@ namespace configman
         if (configStr.length() <= 0)
         {
             Serial.println("No config was stored");
-            auto defaultConf = Configuration();
+            auto defaultConf = defaults();
             if (!saveConfig(&defaultConf))
             {
                 Serial.println("Failed to read or create config...");
-                return Configuration();
+                return defaults();
             }
             delay(500);
             Serial.println("Retry reading config...");
@@ -89,11 +104,11 @@ namespace configman
         {
             Serial.println("Well, store default then");
             keepBadConfig();
-            auto defaultConf = Configuration();
+            auto defaultConf = defaults();
             if (!saveConfig(&defaultConf))
             {
                 Serial.println("Failed to save config, return default for now...");
-                return Configuration();
+                return defaults();
             }
         }
         replaceConfig(res.second);

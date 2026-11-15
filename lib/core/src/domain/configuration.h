@@ -6,6 +6,10 @@
 
 namespace configuration
 {
+    // A new device is named this plus an ID from its chip (see
+    // configman::begin), which also names its access point.
+    constexpr const char kDefaultSensorID[] = "EnlightenedDevice";
+
     struct Time
     {
         int Hours;
@@ -171,7 +175,7 @@ namespace configuration
                           IngestToken(""),
                           FindSensors(false),
                           IsOfflineMode(true),
-                          SensorID("Test1"),
+                          SensorID(kDefaultSensorID),
                           NumberOfLEDs(-1),
                           DhtPin(-1),
                           SerialRX(-1),
