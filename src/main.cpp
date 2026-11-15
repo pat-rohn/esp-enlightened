@@ -133,6 +133,30 @@ void reportDeviceHealth()
   }
 }
 
+// "EnlightenedDevice-" and the last three bytes of the chip's MAC address, so
+// every new device gets a name (and access point) of its own.
+String generatedSensorID()
+{
+#ifdef ESP32
+  const uint64_t mac = ESP.getEfuseMac(); // byte 0 of the MAC is the lowest byte
+  const uint32_t suffix = ((mac >> 24) & 0xff) << 16 | ((mac >> 32) & 0xff) << 8 | ((mac >> 40) & 0xff);
+#else
+  const uint32_t suffix = ESP.getChipId(); // the last three MAC bytes
+#endif
+  char id[32];
+  snprintf(id, sizeof(id), "%s-%06lX", configuration::kDefaultSensorID,
+           static_cast<unsigned long>(suffix & 0xffffff));
+  return String(id);
+}
+
+// The device's own access point is named after the device, not after the
+// home WiFi it joins as a station.
+String accessPointName()
+{
+  const String &id = configman::getConfig().SensorID;
+  return id.isEmpty() ? generatedSensorID() : id;
+}
+
 // Station connect with the LED blinking while it waits. A device with a
 // button keeps its LED as the button light.
 bool connectWifi()
@@ -473,7 +497,7 @@ void setup()
   bootID = String(ESP.getChipId(), HEX);
 #endif
   bootID += "-" + String(random(0x7fffffff), HEX);
-  configman::begin();
+  configman::begin(generatedSensorID());
   configman::readConfig();
   logger = make_unique<logging::CLogger>(configman::getConfig().ServerAddress, configman::getConfig().SensorID);
   logger->setIngestToken(configman::getConfig().IngestToken);
@@ -486,13 +510,13 @@ void setup()
     // and the loop keeps retrying; only an unconfigured one opens the AP.
     if (!connectWifi() && !configman::getConfig().IsConfigured)
     {
-      wifiLink.openAccessPoint(configman::getConfig().WiFiName, configman::getConfig().WiFiPassword);
+      wifiLink.openAccessPoint(accessPointName(), configman::getConfig().WiFiPassword);
       Serial.println("Created access point");
     }
   }
   else
   {
-    wifiLink.openAccessPoint(configman::getConfig().WiFiName, configman::getConfig().WiFiPassword);
+    wifiLink.openAccessPoint(accessPointName(), configman::getConfig().WiFiPassword);
   }
 
   configureDevice();
@@ -537,7 +561,7 @@ void setup()
   {
     // Until NTP sets the clock the face shows where to reach the device.
     displayService->setStatusText(
-        wifiLink.isAccessPoint() ? "Wi-Fi " + configman::getConfig().WiFiName + "  " + wifiLink.ip().toString()
+        wifiLink.isAccessPoint() ? "Wi-Fi " + accessPointName() + "  " + wifiLink.ip().toString()
                       : wifiLink.ip().toString());
   }
 #endif
@@ -723,8 +747,8 @@ void loop()
     Serial.println("Device not configured yet...");
     if (wifiLink.isAccessPoint())
     {
-      Serial.print("Connect to access point and configure device:\nWiFiName: ");
-      Serial.print(configman::getConfig().WiFiName);
+      Serial.print("Connect to access point and configure device:\nAccess point: ");
+      Serial.print(accessPointName());
       Serial.print("\nWiFiPassword: ");
       Serial.println(configman::getConfig().WiFiPassword);
 

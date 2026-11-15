@@ -49,7 +49,8 @@ Host tests (`pio test -c platformio-tests.ini -e native`) compile the
 hardware-free parts of `core`, `uplink` and `display` directly.
 
 ## Configure Device
-- Access point will be created and device will have IP 192.168.4.1
+- Access point will be created, named after the device's `SensorID`. A new device is called
+  `EnlightenedDevice-` plus the last six hex digits of its MAC address, e.g. `EnlightenedDevice-25931C`, and device will have IP 192.168.4.1
 - Connect to http://192.168.4.1 and set the device up on the **Settings** tab
 - To stay connected (on Android) configure static IP (e.g. 192.168.4.5/24 - 255.255.255.0) and use DNS1 0.0.0.0
 - Device will reboot

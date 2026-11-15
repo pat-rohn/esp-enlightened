@@ -852,6 +852,35 @@ void test_an_unreadable_stored_config_is_kept_before_defaults_replace_it()
   TEST_ASSERT_NOT_EQUAL(std::string("<unreadable>"), std::string(storedSensorID().c_str()));
 }
 
+void test_a_new_device_is_named_with_the_generated_id()
+{
+  resetStore();
+  configman::begin("EnlightenedDevice-1A2B3C");
+
+  configman::readConfig();
+
+  TEST_ASSERT_EQUAL_STRING("EnlightenedDevice-1A2B3C", configman::getConfig().SensorID.c_str());
+  TEST_ASSERT_EQUAL_STRING("EnlightenedDevice-1A2B3C", storedSensorID().c_str());
+  configman::begin();
+}
+
+void test_a_stored_sensor_id_wins_over_the_generated_one()
+{
+  resetStore();
+  storeConfigWithSensorID("Kitchen");
+  configman::begin("EnlightenedDevice-1A2B3C");
+
+  configman::readConfig();
+
+  TEST_ASSERT_EQUAL_STRING("Kitchen", configman::getConfig().SensorID.c_str());
+  configman::begin();
+}
+
+void test_without_a_generated_id_the_default_name_is_enlightened_device()
+{
+  TEST_ASSERT_EQUAL_STRING("EnlightenedDevice", configman::Configuration().SensorID.c_str());
+}
+
 namespace
 {
   struct RangeCase

@@ -88,6 +88,9 @@ void test_a_failed_rename_keeps_the_stored_config();
 void test_a_staged_config_that_cannot_be_saved_stays_staged_and_is_retried();
 void test_a_config_that_never_saves_is_applied_until_restart_without_touching_the_file();
 void test_an_unreadable_stored_config_is_kept_before_defaults_replace_it();
+void test_a_new_device_is_named_with_the_generated_id();
+void test_a_stored_sensor_id_wins_over_the_generated_one();
+void test_without_a_generated_id_the_default_name_is_enlightened_device();
 
 namespace
 {
@@ -300,6 +303,9 @@ int main()
   RUN_TEST(test_a_staged_config_that_cannot_be_saved_stays_staged_and_is_retried);
   RUN_TEST(test_a_config_that_never_saves_is_applied_until_restart_without_touching_the_file);
   RUN_TEST(test_an_unreadable_stored_config_is_kept_before_defaults_replace_it);
+  RUN_TEST(test_a_new_device_is_named_with_the_generated_id);
+  RUN_TEST(test_a_stored_sensor_id_wins_over_the_generated_one);
+  RUN_TEST(test_without_a_generated_id_the_default_name_is_enlightened_device);
   RUN_TEST(test_config_numbers_are_accepted_up_to_their_limits);
   RUN_TEST(test_config_numbers_outside_their_limits_are_refused_by_name);
   RUN_TEST(test_a_number_too_large_for_an_int_is_refused);

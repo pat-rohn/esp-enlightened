@@ -28,7 +28,11 @@ namespace configman
     using configuration::Saturday;
     using configuration::Sunday;
 
-    void begin();
+    // `generatedSensorID` replaces the default SensorID (e.g.
+    // "EnlightenedDevice-1A2B3C"), so a new device gets a name of its own.
+    void begin(const String &generatedSensorID = String());
+    // The configuration a new device starts with.
+    Configuration defaults();
 
     // Only loop() replaces the config, so loop() may read this freely. Any
     // other task (the web handlers) must hold a ReadLock while it uses the
