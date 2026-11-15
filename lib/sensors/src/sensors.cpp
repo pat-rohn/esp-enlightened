@@ -41,6 +41,9 @@ extern "C"
 #include <SparkFun_SCD30_Arduino_Library.h>
 
 int waterSensorPin = -1;
+// Read once at boot: a lower factor while running would make Home Assistant's
+// total_increasing Rain drop, which it counts as a new cycle.
+double rainMmPerClick = 0.0;
 int windSensorPin = -1;
 int analogSensorPin0 = -1;
 int analogSensorPin1 = -1;
@@ -148,8 +151,10 @@ namespace sensor
         {
             m_SensorTypes.insert(SensorType::watersensor);
             watersensor::start(config.RainfallSensorPin);
+            rainMmPerClick = config.RainMmPerClick;
             m_Description = m_Description + "Rain;";
             m_SensorNames.push_back("WaterClicks");
+            m_SensorNames.push_back("Rain");
         }
         if (config.WindSensorPin >= 0)
         {
@@ -710,6 +715,13 @@ namespace sensor
         sensorData[0].value = clicks;
         sensorData[0].unit = "1";
         sensorData[0].name = "WaterClicks";
+
+        // Running total in mm since boot, for Home Assistant's
+        // total_increasing sensor; the server keeps summing WaterClicks.
+        sensorData[1].isValid = true;
+        sensorData[1].value = watersensor::getTotalClicks() * rainMmPerClick;
+        sensorData[1].unit = "mm";
+        sensorData[1].name = "Rain";
 
         return sensorData;
     }

@@ -120,7 +120,7 @@ void test_current_config_fixture_has_the_complete_public_contract()
       "IsConfigured", "ServerAddress", "SensorID", "WiFiName",
       "HasWiFiPassword", "HasApiToken", "HasIngestToken",
       "DhtPin", "SerialRX", "SerialTX", "AnalogSensorPin0",
-      "AnalogSensorPin1", "WindSensorPin", "RainfallSensorPin", "LEDPin",
+      "AnalogSensorPin1", "WindSensorPin", "RainfallSensorPin", "RainMmPerClick", "LEDPin",
       "OneWirePin", "Button1", "Button2", "Button2GetURL", "NumberOfLEDs",
       "FindSensors", "IsOfflineMode", "ShowWebpage", "UseMQTT", "MQTTTopic",
       "MQTTPort", "DeepSleepTime", "BufferedValues", "MeasureInterval",
@@ -194,6 +194,9 @@ void test_button_turns_on_from_off_whatever_the_pause();
 void test_sht30_decodes_a_measurement();
 void test_sht30_refuses_a_bad_crc();
 void test_wind_peak_comes_from_the_shortest_interval();
+void test_rain_is_a_growing_total_in_mm_for_home_assistant();
+void test_other_metrics_stay_measurements();
+void test_rain_mm_per_click_is_a_positive_factor();
 void test_mhz19_warm_up_values_are_not_measurements();
 void test_co2_replug_waits_for_the_sensor_to_settle();
 void test_co2_restart_does_not_calibrate();
@@ -334,6 +337,9 @@ int main()
   RUN_TEST(test_sht30_decodes_a_measurement);
   RUN_TEST(test_sht30_refuses_a_bad_crc);
   RUN_TEST(test_wind_peak_comes_from_the_shortest_interval);
+  RUN_TEST(test_rain_is_a_growing_total_in_mm_for_home_assistant);
+  RUN_TEST(test_other_metrics_stay_measurements);
+  RUN_TEST(test_rain_mm_per_click_is_a_positive_factor);
   RUN_TEST(test_mhz19_warm_up_values_are_not_measurements);
   RUN_TEST(test_co2_replug_waits_for_the_sensor_to_settle);
   RUN_TEST(test_co2_restart_does_not_calibrate);

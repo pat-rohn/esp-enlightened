@@ -128,6 +128,10 @@ namespace configuration
     constexpr int kDeepSleepMax = 86400;
     constexpr int kBufferedValuesMax = 30; // the upload buffer keeps 30 per series
     constexpr int kMeasureIntervalMax = 7199; // below 2 hours
+    // Calibration of the rain gauge: 0.2 l poured into its 110 x 55 mm funnel
+    // gave 200 clicks, so 0.2 l / 0.00605 m2 / 200 = 0.165 mm per click.
+    constexpr double kDefaultRainMmPerClick = 0.165;
+    constexpr double kRainMmPerClickMax = 10.0;
 
     struct Configuration
     {
@@ -149,6 +153,7 @@ namespace configuration
         int AnalogSensorPin1;
         int WindSensorPin;
         int RainfallSensorPin;
+        double RainMmPerClick;
         int LEDPin;
         int OneWirePin;
         int Button1;
@@ -184,6 +189,7 @@ namespace configuration
                           AnalogSensorPin1(-1),
                           WindSensorPin(-1),
                           RainfallSensorPin(-1),
+                          RainMmPerClick(kDefaultRainMmPerClick),
                           LEDPin(-1),
                           OneWirePin(-1),
                           Button1(-1),

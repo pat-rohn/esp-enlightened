@@ -2,6 +2,7 @@
 
 #include "ts_mqtt.h"
 #include <ArduinoJson.h>
+#include "ha_metric.h"
 #include "timeseries.h"
 
 using namespace timeseries;
@@ -98,41 +99,20 @@ namespace ts_mqtt
 
     void CTimeseriesMQTT::publishMeasurementDiscovery(const String &metric)
     {
-        const char *unit = nullptr;
-        const char *deviceClass = nullptr;
-        if (metric == "CO2")
-        {
-            unit = "ppm";
-            deviceClass = "carbon_dioxide";
-        }
-        else if (metric.startsWith("Temperature"))
-        {
-            unit = "\u00b0C";
-            deviceClass = "temperature";
-        }
-        else if (metric == "Humidity")
-        {
-            unit = "%";
-            deviceClass = "humidity";
-        }
-        else if (metric == "Pressure")
-        {
-            unit = "hPa";
-            deviceClass = "pressure";
-        }
+        const ha_metric::Meta meta = ha_metric::metaFor(metric);
 
         JsonDocument doc;
         doc["name"] = metric;
         doc["unique_id"] = "enlightened_" + m_DeviceID + "_" + metric;
         doc["state_topic"] = "iotedge/" + m_DeviceID + "/state/" + metric;
-        doc["state_class"] = "measurement";
-        if (unit != nullptr)
+        doc["state_class"] = meta.stateClass;
+        if (meta.unit != nullptr)
         {
-            doc["unit_of_measurement"] = unit;
+            doc["unit_of_measurement"] = meta.unit;
         }
-        if (deviceClass != nullptr)
+        if (meta.deviceClass != nullptr)
         {
-            doc["device_class"] = deviceClass;
+            doc["device_class"] = meta.deviceClass;
         }
         doc["availability_topic"] = "iotedge/" + m_DeviceID + "/availability";
         doc["payload_available"] = "online";

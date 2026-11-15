@@ -126,6 +126,23 @@ namespace configuration
             return static_cast<int>(value);
         }
 
+        // Like pickIntInRange, with min excluded: 0 is not a valid factor.
+        double pickPositiveDouble(JsonVariantConst doc, const char *key, double existing,
+                                  double max, ParseMode mode, String *error)
+        {
+            if (doc[key].isNull())
+            {
+                return existing;
+            }
+            const double value = pickDouble(doc, key, existing, mode, error);
+            if (!(value > 0.0 && value <= max))
+            {
+                refuse(mode, error, String(key) + ": expected more than 0, at most " + String(max));
+                return existing;
+            }
+            return value;
+        }
+
         int pickPin(JsonVariantConst doc, const char *key, int existing,
                     ParseMode mode, String *error)
         {
@@ -263,6 +280,8 @@ namespace configuration
                current.AnalogSensorPin1 != next.AnalogSensorPin1 ||
                current.WindSensorPin != next.WindSensorPin ||
                current.RainfallSensorPin != next.RainfallSensorPin ||
+               // Applied at boot only; see rainMmPerClick in sensors.cpp.
+               current.RainMmPerClick != next.RainMmPerClick ||
                current.LEDPin != next.LEDPin ||
                current.OneWirePin != next.OneWirePin ||
                current.NumberOfLEDs != next.NumberOfLEDs ||
@@ -310,6 +329,7 @@ namespace configuration
         doc["AnalogSensorPin1"] = config->AnalogSensorPin1;
         doc["WindSensorPin"] = config->WindSensorPin;
         doc["RainfallSensorPin"] = config->RainfallSensorPin;
+        doc["RainMmPerClick"] = config->RainMmPerClick;
         doc["LEDPin"] = config->LEDPin;
         doc["OneWirePin"] = config->OneWirePin;
         doc["Button1"] = config->Button1;
@@ -472,6 +492,8 @@ namespace configuration
         parsed.AnalogSensorPin1 = pickPin(root, "AnalogSensorPin1", parsed.AnalogSensorPin1, mode, error);
         parsed.WindSensorPin = pickPin(root, "WindSensorPin", parsed.WindSensorPin, mode, error);
         parsed.RainfallSensorPin = pickPin(root, "RainfallSensorPin", parsed.RainfallSensorPin, mode, error);
+        parsed.RainMmPerClick = pickPositiveDouble(root, "RainMmPerClick", parsed.RainMmPerClick,
+                                                   kRainMmPerClickMax, mode, error);
         parsed.LEDPin = pickPin(root, "LEDPin", parsed.LEDPin, mode, error);
         parsed.OneWirePin = pickPin(root, "OneWirePin", parsed.OneWirePin, mode, error);
         parsed.Button1 = pickPin(root, "Button1", parsed.Button1, mode, error);

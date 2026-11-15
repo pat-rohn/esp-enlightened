@@ -195,6 +195,19 @@ name, IP address, Wi-Fi network and signal (dBm, % and bars), MAC address, MQTT 
 time sync state, uptime, firmware version and free heap. It goes back to the clock or
 sensor screen after 30 s.
 
+## Rain Gauge
+Set `RainfallSensorPin` to the tipping-bucket input. Every reading sends two values:
+
+- `WaterClicks`: clicks since the previous reading. The server stores these; sum them per
+  hour or day for rain totals.
+- `Rain`: rain in mm since boot (clicks × `RainMmPerClick`, default 0.165). Home Assistant
+  discovers it as a `precipitation` sensor in mm with `state_class: total_increasing`, so a
+  restart counts as a new cycle, not as negative rain. Daily or monthly totals: a statistics
+  graph card with `stat_types: [change]` and `period: day`, or a `utility_meter` helper.
+
+A changed `RainMmPerClick` applies after a restart, so `Rain` starts again from 0 instead
+of dropping to a lower total that Home Assistant would count a second time.
+
 ## Known Hardware Caveat
 On ESP32-S3 R8 modules, do **not** enable octal PSRAM (`qio_opi`) while using GPIO 33–37
 (e.g. buttons on 35/36) — those pins belong to the PSRAM bus and the device ends in a

@@ -13,6 +13,7 @@
   "AnalogSensorPin1": -1,
   "WindSensorPin": -1,
   "RainfallSensorPin": -1,
+  "RainMmPerClick": 0.165,
   "LEDPin": -1,
   "OneWirePin": -1,
   "Button1": -1,
