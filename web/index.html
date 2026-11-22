@@ -457,7 +457,9 @@ function renderLight() {
 
   view.querySelectorAll("input[type=range]").forEach(bindSlider);
   view.querySelectorAll("[data-show]").forEach((button) => {
-    button.onclick = () => writeLight({ ...S.config[button.dataset.show], Mode: MODE_ON });
+    // Full brightness, as button 1 plays it: the stored colour already holds it.
+    button.onclick = () =>
+      writeLight({ ...S.config[button.dataset.show], Brightness: 100, Mode: MODE_ON });
   });
   view.querySelectorAll("[data-store]").forEach((button) => {
     button.onclick = () => storePreset(button.dataset.store);
@@ -495,8 +497,14 @@ function bindSlider(input) {
 }
 
 async function storePreset(key) {
+  // Button 1 plays a preset at full brightness, so store what is lit now --
+  // the colour scaled by the brightness -- or a preset stored at 50% would
+  // come back twice as bright.
   const light = S.status.Light;
-  const value = { Red: light.Red, Green: light.Green, Blue: light.Blue };
+  const scale = (light.Brightness == null ? 100 : light.Brightness) / 100;
+  // Truncated like the firmware does, so dim channels match the strip exactly.
+  const lit = (channel) => Math.floor((channel || 0) * scale);
+  const value = { Red: lit(light.Red), Green: lit(light.Green), Blue: lit(light.Blue) };
   try {
     S.config = await api("/api/config", { method: "PUT", body: { [key]: value } });
     toast("Stored");
