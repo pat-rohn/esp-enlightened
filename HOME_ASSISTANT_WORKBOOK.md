@@ -59,6 +59,18 @@ How it turned out, where it differs from the plan above:
 - T4 is `test/integration/mqtt_home_assistant.py` (not `mqtt_alarm.py`).
   It passed on AnnaLight and flamelight, as did `mqtt_light.py` and
   `api_contract.py --mutations --commands`.
+- Flamelight restarted once, 2026-11-23 22:29, about when a test sent HA's
+  birth message (`homeassistant/status` = `online`, which every device on the
+  broker gets). It had handled that message fine in an earlier run. The
+  reason is not known (no reset reason in `/api/status`, go-iotedge's log
+  needs the dashboard login). Suspected: the handler published ~40 discovery
+  messages and a health report (HTTP fallback up to 3 s) from inside the MQTT
+  poll; on flamelight's weaker Wi-Fi (−68 dBm) a full TCP buffer could block
+  long enough for a watchdog. Changed: the handler only sets a flag, discovery
+  goes through an outbox at 3 messages per loop pass, and no health report is
+  sent there. The live test sends the birth message only with
+  `TEST_HA_ONLINE=1`. Not tested on flamelight since, by request. Open: report
+  the reset reason (e.g. in the boot log line) to find out next time.
 - Flash: the Feather with `ENABLE_DISPLAY` was already at 98.6 % and now
   needs 101 %. AnnaLight has no display and is built without it
   (`annalight_ota` in the local `platformio.ini`, 95 %); the Feather example
