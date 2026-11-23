@@ -31,7 +31,7 @@ REQUIRED_CONFIG_FIELDS = {
     "DisplayType", "DisplaySCK", "DisplayMOSI", "DisplayCS", "DisplayDC",
     "DisplayBacklight", "DisplayRotation", "DisplayMode", "DisplayBrightness",
     "DisplayNightBrightness", "DisplayNightFrom", "DisplayNightTo",
-    "DisplaySunrise",
+    "DisplaySunrise", "WakeLight",
 }
 
 # Every route the v2 contract removed. Each must be gone, not merely unused: a
