@@ -17,7 +17,7 @@ build — PlatformIO downloads all `lib_deps` automatically.
 | Sensors, upload over HTTP/MQTT, health, Home Assistant sensor discovery | yes | yes |
 | Device page, HTTP API, serial console, setup access point, mDNS | yes | yes |
 | Sensor colour on the strip (CO2 or temperature) | yes | yes |
-| Lamp: light control, presets, buttons, sunrise alarm, HA light control | yes | no |
+| Lamp: light control, presets, buttons, sunrise alarm, wake light, Home Assistant control | yes | no |
 | OTA | yes | no (does not fit, see below) |
 | Display (MOD-LCD2.8RTP, `ENABLE_DISPLAY=1`) | yes | no |
 
@@ -38,9 +38,9 @@ listed before it; none includes anything from `src/`.
 | `lib/core` | configuration (`configman.h`) and its codec and store, time, the sensor reading cache, serial console, firmware version | all |
 | `lib/sensors` | sensor detection and drivers | all |
 | `lib/link` | WiFi station, setup access point, mDNS | all |
-| `lib/uplink` | ingest body codec, HTTP/MQTT timeseries, health, remote log, MQTT session, Home Assistant sensor discovery | all |
+| `lib/uplink` | ingest body codec, HTTP/MQTT timeseries, health, remote log, MQTT session and topic router, Home Assistant discovery (device block, sensors, health) | all |
 | `lib/leds` | strip driver and modes, sensor colour | all |
-| `lib/lamp` | light service, presets, buttons, sunrise alarm, HA light control | ESP32 |
+| `lib/lamp` | light service, presets, buttons, sunrise alarm, wake light, Home Assistant entities and commands (`ha_bridge`, `domain/ha_lamp`) | ESP32 |
 | `lib/ota` | ArduinoOTA | ESP32 |
 | `lib/display` | MOD-LCD2.8RTP screens, touch, backlight | ESP32 |
 
@@ -194,6 +194,31 @@ Touch: a tap steps through clock, sensors and an info screen, or wakes a screen 
 name, IP address, Wi-Fi network and signal (dBm, % and bars), MAC address, MQTT and
 time sync state, uptime, firmware version and free heap. It goes back to the clock or
 sensor screen after 30 s.
+
+## Home Assistant
+With `UseMQTT` on, the device announces itself to Home Assistant over MQTT
+discovery (go-iotedge's broker; with `IngestAuth` `enforce` HA logs in with the
+ingest token as password). Everything sits on one HA device, `enlightened:<SensorID>`,
+with a "Visit" link to the device page:
+
+- the sensors (stale after three measure intervals) and health diagnostics;
+- ESP32 lamp builds with LEDs: the light (brightness, colour, effects `solid`,
+  `campfire`, `colorful`, `pulse`), only when `MQTTTopic` is set;
+- the sunrise alarm: on/off, a switch and a time per weekday, duration,
+  "Sunrise running", "Next alarm" (timestamp), Test and Stop buttons and a
+  "Sunrise" event entity (`sunrise_started`, `sunrise_finished`, `sunrise_stopped`);
+- the wake light: its state (`disabled`, `no-clock`, `off`, `red`, `orange`,
+  `green`, with `fading` and `next` as attributes), the schedule as one line
+  (`07:30 green 15, 19:30 red 15`) and the number of LEDs;
+- display brightness and night brightness, with a display;
+- Restart, CO2 calibration (with an SCD30) and button 1/2 presses as device triggers.
+
+HA changes the alarm and the wake light like the app does: a command becomes a
+partial config write, checked and saved like `PUT /api/config`; one that
+changes nothing writes nothing. The alarm keeps running without HA. Topics and
+payloads: `mqtt/topics.md` in enlightened-protocol; the contract test there
+(`ha/`) runs the payloads through a real Home Assistant. A light configured by
+hand in HA's YAML on `<MQTTTopic>json/set` can be removed: discovery now adds it.
 
 ## Rain Gauge
 Set `RainfallSensorPin` to the tipping-bucket input. Every reading sends two values:

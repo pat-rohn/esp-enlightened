@@ -7,6 +7,12 @@
 #include "domain/deadline.h"
 
 light_level level = light_level::off;
+static void (*buttonListener)(int) = nullptr;
+
+void setButtonListener(void (*listener)(int button))
+{
+    buttonListener = listener;
+}
 unsigned long buttonResetTime = millis();
 
 namespace
@@ -29,6 +35,10 @@ namespace
 void handleButton1(sunrise::CSunriseAlarm *sunrise, LedStrip *leds)
 {
     Serial.println("Button 1 pressed");
+    if (buttonListener != nullptr)
+    {
+        buttonListener(1);
+    }
     if (sunrise != nullptr && sunrise->isRunning())
     {
         Serial.println("interrupt sunrise");
@@ -40,13 +50,17 @@ void handleButton1(sunrise::CSunriseAlarm *sunrise, LedStrip *leds)
         applyLevel(leds, nextLightLevel(level, leds->m_LEDMode == LedStrip::LEDModes::off,
                                         timing::deadlineReached(millis(), buttonResetTime)));
     }
-    mqtt_events::sendStateTopic(leds->getColor(), leds->m_LEDMode == LedStrip::LEDModes::on, leds->m_Factor);
+    mqtt_events::publishStrip(leds);
     buttonResetTime = millis() + 5000;
 }
 
 void handleButton2()
 {
     Serial.println("Button 2 pressed");
+    if (buttonListener != nullptr)
+    {
+        buttonListener(2);
+    }
     CallEvent(configman::getConfig().Button2GetURL);
 }
 

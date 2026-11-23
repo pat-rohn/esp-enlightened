@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <algorithm>
 #include <array>
 #include <map>
 #include <memory>
@@ -46,6 +47,7 @@ constexpr uint8_t kLEDOFF = 0x0;
 #include "handle_buttons.h"
 #include "leds_service.h"
 #include "mqtt_events.h"
+#include "ha_bridge.h"
 #include "sunrise_alarm.h"
 #include "wake_light_service.h"
 #endif
@@ -95,6 +97,12 @@ struct RuntimeCommands
 RuntimeCommands runtimeCommands;
 
 std::unique_ptr<uplink::CMqttSession> mqtt;
+// The MQTT uplink, when it is the one in use: Home Assistant discovery of the
+// measurements and health.
+ts_mqtt::CTimeseriesMQTT *mqttSeries = nullptr;
+#if HAS_LAMP
+std::unique_ptr<CHaBridge> haBridge;
+#endif
 
 bool hasSensors = false;
 // A failed sensor search blocks for seconds (the SCD4x probe), so retries
@@ -294,6 +302,64 @@ void startLedControl()
 #endif
 }
 
+// The device page in Home Assistant: board, chip, firmware, "Visit" link.
+ha::DeviceInfo haDeviceInfo()
+{
+  ha::DeviceInfo info;
+  info.id = configman::getConfig().SensorID;
+  info.swVersion = getFirmwareVersion();
+#ifdef ARDUINO_BOARD
+  info.model = ARDUINO_BOARD;
+#endif
+#ifdef ESP32
+  info.hwVersion = String(ESP.getChipModel()) + " rev" + String(ESP.getChipRevision());
+#else
+  info.hwVersion = "ESP8266";
+#endif
+  if (wifiLink.connected())
+  {
+    info.ip = wifiLink.ip().toString();
+  }
+  info.mac = WiFi.macAddress();
+  return info;
+}
+
+// After a new MQTT connection and when Home Assistant comes back online:
+// everything HA needs, again (F3).
+void announceToHomeAssistant()
+{
+  const ha::DeviceInfo info = haDeviceInfo();
+  if (mqttSeries != nullptr)
+  {
+    mqttSeries->setDeviceInfo(info);
+    mqttSeries->rediscover();
+  }
+#if HAS_LAMP
+  if (haBridge != nullptr)
+  {
+    haBridge->setDeviceInfo(info);
+    haBridge->announce();
+  }
+  if (configman::getConfig().NumberOfLEDs > 0)
+  {
+    mqtt_events::publishStrip(ledStrip.get());
+  }
+#endif
+}
+
+// How long a reading stays valid in Home Assistant: three intervals, the
+// sleep included on a deep-sleep node (F4).
+int haExpireAfterSeconds()
+{
+  const auto &config = configman::getConfig();
+  int interval = config.MeasureInterval;
+  if (config.DeepSleepTime > 0)
+  {
+    interval += config.DeepSleepTime;
+  }
+  return std::max(60, 3 * interval);
+}
+
 void configureDevice()
 {
   // Runs once, from setup(); everything below is still empty.
@@ -315,12 +381,27 @@ void configureDevice()
     // first reading and the web server.
 #if HAS_LAMP
     mqtt_events::setup(mqtt->client(), configman::getConfig().MQTTTopic);
+    mqtt->router().add(configman::getConfig().MQTTTopic + "json/set",
+                       [](const String &, const String &payload)
+                       { mqtt_events::onCommand(payload); });
 #endif
     const auto &config = configman::getConfig();
     if (config.UseMQTT)
     {
-      timeSeries = make_unique<ts_mqtt::CTimeseriesMQTT>(config.MQTTTopic, config.ServerAddress, timeHelper.get(),
-                                                         mqtt->client(), config.SensorID);
+      auto series = make_unique<ts_mqtt::CTimeseriesMQTT>(config.MQTTTopic, config.ServerAddress, timeHelper.get(),
+                                                          mqtt->client(), config.SensorID);
+      series->setExpireAfter(haExpireAfterSeconds());
+      mqttSeries = series.get();
+      timeSeries = std::move(series);
+      // Home Assistant's birth message: it lost the retained discovery.
+      mqtt->router().add("homeassistant/status", [](const String &, const String &payload)
+                         {
+                           if (payload == "online")
+                           {
+                             Serial.println("HA: online again, announcing");
+                             announceToHomeAssistant();
+                             reportDeviceHealth();
+                           } });
     }
     else
     {
@@ -392,6 +473,23 @@ void configureDevice()
   webPage->setLEDService(ledService.get());
   webPage->setSunriseAlarm(sunriseAlarm.get());
   webPage->setWakeLight(wakeLight.get());
+  if (mqttSeries != nullptr)
+  {
+    CHaBridge::Parts parts;
+    parts.client = mqtt->client();
+    parts.sunrise = sunriseAlarm.get();
+    parts.wakeLight = wakeLight.get();
+    parts.timeHelper = timeHelper.get();
+    parts.restartTriggered = &runtimeCommands.restartTriggered;
+    haBridge = make_unique<CHaBridge>(parts, configman::getConfig().SensorID);
+    haBridge->attach(mqtt->router());
+    setButtonListener([](int button)
+                      {
+                        if (haBridge != nullptr)
+                        {
+                          haBridge->buttonPressed(button);
+                        } });
+  }
 #endif
   webPage->setTriggerFlag(&runtimeCommands.restartTriggered);
   webPage->setButtonsPressed(&runtimeCommands.buttonPressed1, &runtimeCommands.buttonPressed2);
@@ -582,9 +680,7 @@ void setup()
                        configman::getConfig().LightHigh.Blue);
 
 #if HAS_LAMP
-    mqtt_events::sendStateTopic(ledStrip->getColor(),
-                                ledStrip->m_LEDMode == LedStrip::LEDModes::on,
-                                ledStrip->m_Factor);
+    mqtt_events::publishStrip(ledStrip.get());
 #endif
   }
   Serial.println("Succesfully set up");
@@ -618,7 +714,10 @@ void setup()
 }
 
 #if HAS_LAMP
-void handleMQTT()
+// Applies a light command from MQTT. True when it did: the caller publishes
+// the state once ledService has the new light, so a client that reads
+// /api/status after json/status sees the same light.
+bool handleMQTT()
 {
   LightCommand command;
   if (configman::getConfig().NumberOfLEDs > 0 && mqtt_events::poll(command))
@@ -627,18 +726,19 @@ void handleMQTT()
     {
       ledStrip->setColor(command.red, command.green, command.blue);
     }
-    if (command.hasState)
-    {
-      ledStrip->m_LEDMode = command.on ? LedStrip::LEDModes::on : LedStrip::LEDModes::off;
-    }
+    // "ON" with a brightness keeps a running effect; see light_effect.
+    ledStrip->m_LEDMode = static_cast<LedStrip::LEDModes>(light_effect::nextMode(
+        static_cast<int>(ledStrip->m_LEDMode), command.hasState, command.on,
+        command.hasEffect, command.effectMode));
     if (command.hasBrightness)
     {
       ledStrip->m_Factor = command.brightness / 100.0;
     }
     ledStrip->m_Owner = LedStrip::LEDOwner::mqtt;
     ledStrip->applyModeAndColor();
-    mqtt_events::sendStateTopic(ledStrip->getColor(), ledStrip->m_LEDMode == LedStrip::LEDModes::on, ledStrip->m_Factor);
+    return true;
   }
+  return false;
 }
 #endif
 
@@ -736,8 +836,16 @@ void loop()
     mqtt->poll();
   }
 #if HAS_LAMP
-  handleMQTT();
+  const bool lightFromMqtt = handleMQTT();
   ledService->update();
+  if (lightFromMqtt)
+  {
+    mqtt_events::publishStrip(ledStrip.get());
+  }
+  if (haBridge != nullptr)
+  {
+    haBridge->loop();
+  }
 #endif
 
   if (millis() - lastLoopTime < nextInterval)
@@ -792,15 +900,7 @@ void loop()
       // failed attempts, so an absent broker costs nothing here.
       if (mqtt->connect())
       {
-#if HAS_LAMP
-        mqtt_events::subscribe();
-        if (configman::getConfig().NumberOfLEDs > 0)
-        {
-          mqtt_events::sendStateTopic(ledStrip->getColor(),
-                                      ledStrip->m_LEDMode == LedStrip::LEDModes::on,
-                                      ledStrip->m_Factor);
-        }
-#endif
+        announceToHomeAssistant();
       }
       // Measuring and the LEDs go on without a clock; only the upload
       // waits for it (see measureAndSendSensorData()).

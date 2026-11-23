@@ -2,80 +2,42 @@
 #include <ArduinoJson.h>
 #include "domain/light_handoff.h"
 
+static_assert(light_effect::kModeOn == static_cast<int>(LedStrip::LEDModes::on), "light_effect modes");
+static_assert(light_effect::kModeOff == static_cast<int>(LedStrip::LEDModes::off), "light_effect modes");
+static_assert(light_effect::kModeCampfire == static_cast<int>(LedStrip::LEDModes::campfire), "light_effect modes");
+static_assert(light_effect::kModeColorful == static_cast<int>(LedStrip::LEDModes::colorful), "light_effect modes");
+static_assert(light_effect::kModeSunrise == static_cast<int>(LedStrip::LEDModes::sunrise), "light_effect modes");
+static_assert(light_effect::kModePulse == static_cast<int>(LedStrip::LEDModes::pulse), "light_effect modes");
+
 namespace mqtt_events
 {
-    MqttClient *mqttClient;
-    bool hasCommand = false;
-    LightCommand command;
-    String topic = "";
+    namespace
+    {
+        MqttClient *mqttClient = nullptr;
+        bool hasCommand = false;
+        LightCommand command;
+        String topic = "";
+    }
 
-    void setup(MqttClient *client, const String t)
+    void setup(MqttClient *client, const String &t)
     {
         mqttClient = client;
         topic = t;
-
-        if (!mqttClient->connected())
-        {
-            Serial.println("Mqtt Event: Not connected.");
-            return;
-        }
-        Serial.println("You're connected to the MQTT broker!");
-        Serial.println();
-        // set the message receive callback
-        subscribe();
-        // mqttClient->subscribe(String(topic + "status").c_str());
-        // topics can be unsubscribed using:
-        // mqttClient->unsubscribe(topic);
-        Serial.print("Topic: ");
-        Serial.println(topic);
-    }
-    
-    void subscribe(){
-        mqttClient->onMessage(onMqttMessage);
-        Serial.println("\nSubscribing to topics: " + String(topic));
-        mqttClient->subscribe(String(topic + "json/set").c_str());
     }
 
-    void sendStateTopic(std::array<uint8_t, 3> c, bool on, double factor)
+    void onCommand(const String &payload)
     {
-        if (mqttClient == nullptr)
+        Serial.printf("MQTT light command: %s\n", payload.c_str());
+        LightCommand parsed;
+        if (parseLightCommand(payload.c_str(), parsed))
         {
-            return;
+            command = parsed;
+            hasCommand = true;
         }
-        if (!mqttClient->connected())
+        else
         {
-            Serial.println("MQTT: Not connected");
-            return;
+            Serial.println("MQTT light command ignored");
         }
-        JsonDocument doc;
-        /*
-        {
-            "color_mode": "rgb",
-            "state": "ON",
-            "brightness": 6,
-            "color": {
-                "r": 100,
-                "g": 70,
-                "b": 35
-            }
-        }
-        */
-        doc["color_mode"] = "rgb";
-        doc["state"] = on ? "ON" : "OFF";
-        doc["brightness"] = brightnessPercent(factor * 100.0);
-        JsonDocument docRGB;
-        docRGB["r"] = c[0];
-        docRGB["g"] = c[1];
-        docRGB["b"] = c[2];
-        doc["color"] = docRGB;
-
-        char buffer[512];
-        serializeJsonPretty(doc, buffer);
-
-        mqttClient->beginMessage(String(topic + "json/status").c_str());
-        mqttClient->print(buffer);
-        Serial.printf("%s %s\n", String(topic + "json/status").c_str(), buffer);
-        mqttClient->endMessage();
     }
 
     bool poll(LightCommand &received)
@@ -89,23 +51,36 @@ namespace mqtt_events
         return false;
     }
 
-    void onMqttMessage(int messageSize)
+    void publishStrip(LedStrip *leds)
     {
-        String payload = "";
-        while (mqttClient->available())
+        if (mqttClient == nullptr || leds == nullptr || !mqttClient->connected())
         {
-            payload += (char)mqttClient->read();
+            return;
         }
-        Serial.printf("MQTT command (%d bytes): %s\n", messageSize, payload.c_str());
-        LightCommand parsed;
-        if (parseLightCommand(payload.c_str(), parsed))
+        const int mode = static_cast<int>(leds->m_LEDMode);
+        const std::array<uint8_t, 3> c = leds->getColor();
+        JsonDocument doc;
+        doc["color_mode"] = "rgb";
+        doc["state"] = mode == light_effect::kModeOff ? "OFF" : "ON";
+        // A sunrise ramps up from 0: report where it is heading, as HA has no
+        // notion of a ramp and 0 would read as off.
+        doc["brightness"] = mode == light_effect::kModeSunrise ? 100 : brightnessPercent(leds->m_Factor * 100.0);
+        JsonObject color = doc["color"].to<JsonObject>();
+        color["r"] = c[0];
+        color["g"] = c[1];
+        color["b"] = c[2];
+        const char *effect = light_effect::nameOf(mode);
+        if (effect != nullptr)
         {
-            command = parsed;
-            hasCommand = true;
+            doc["effect"] = effect;
         }
-        else
-        {
-            Serial.println("MQTT command ignored");
-        }
+
+        String body;
+        serializeJson(doc, body);
+        const String stateTopic = topic + "json/status";
+        mqttClient->beginMessage(stateTopic, static_cast<unsigned long>(body.length()), true);
+        mqttClient->print(body);
+        mqttClient->endMessage();
+        Serial.printf("%s %s\n", stateTopic.c_str(), body.c_str());
     }
 }

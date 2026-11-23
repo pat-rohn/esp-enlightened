@@ -1,7 +1,7 @@
 {
   "name": "enlightened-lamp",
   "version": "0.1.0",
-  "description": "ESP32 only. The strip as a lamp: light presets, physical buttons, sunrise alarm, Home Assistant light control over MQTT and the LED HTTP service.",
+  "description": "ESP32 only. The strip as a lamp: light presets, physical buttons, sunrise alarm, wake light, the LED HTTP service and the lamp in Home Assistant over MQTT (light, alarm, wake light, display, buttons).",
   "frameworks": "arduino",
   "platforms": "espressif32"
 }

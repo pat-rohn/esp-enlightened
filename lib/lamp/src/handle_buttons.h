@@ -9,6 +9,9 @@
 extern light_level level;
 extern unsigned long buttonResetTime;
 
+// Told about every press of button 1 or 2 (physical, web or touch), for
+// Home Assistant's device triggers. Called from loop().
+void setButtonListener(void (*listener)(int button));
 void handleButton1(sunrise::CSunriseAlarm *sunrise, LedStrip *leds);
 void handleButton2();
 void handleButtons(sunrise::CSunriseAlarm *sunrise, LedStrip *leds);
