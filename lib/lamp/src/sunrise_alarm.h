@@ -38,9 +38,13 @@ namespace sunrise
         // How far the running sunrise is, 0..1, or -1 when none runs. The
         // display ramps its backlight and colours with it.
         double progress() const;
+        // About the sunrise running now or the last one, for HA's events: a
+        // test, and stopped (button, HA) rather than run to its end.
+        bool isTest() const { return m_IsTest; }
+        bool wasStopped() const { return m_WasStopped; }
 
     private:
-        void beginSunrise(double durationSeconds);
+        void beginSunrise(double durationSeconds, bool test);
         void stopSunrise();
 
     private:
@@ -52,6 +56,8 @@ namespace sunrise
         std::atomic<uint32_t> m_RequestedTestMs{0};
         unsigned long m_AlarmStartTime;
         unsigned long m_AlarmEndTime;
+        bool m_IsTest = false;
+        bool m_WasStopped = false;
     };
 
 }

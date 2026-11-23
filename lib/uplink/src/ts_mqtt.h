@@ -16,6 +16,7 @@
 #include "timeseries.h"
 #include "timehelper.h"
 #include "ArduinoMqttClient.h"
+#include "ha_discovery.h"
 #include <map>
 #include <set>
 
@@ -35,10 +36,21 @@ namespace ts_mqtt
         void newValue(const String &name, const double &value);
         bool reportHealth(const DeviceHealth &health) override;
 
+        // Shown on the device page in Home Assistant (F2).
+        void setDeviceInfo(const ha::DeviceInfo &info) { m_DeviceInfo = info; }
+        // A measurement older than this shows "unavailable" in HA (F4).
+        void setExpireAfter(int seconds) { m_ExpireAfterSeconds = seconds; }
+        // Publish discovery again with the next reading and health report:
+        // after a new connection, or when HA comes back online (F3).
+        void rediscover();
+
     private:
+        ha::DeviceInfo deviceInfo(const String &device) const;
         bool publishDiscovery(const DeviceHealth &health);
         void publishMeasurementDiscovery(const String &metric);
         String m_DeviceID;
+        ha::DeviceInfo m_DeviceInfo;
+        int m_ExpireAfterSeconds = 0;
         bool m_DiagnosticsDiscovered = false;
         std::set<String> m_DiscoveredMetrics;
         String m_Topic;

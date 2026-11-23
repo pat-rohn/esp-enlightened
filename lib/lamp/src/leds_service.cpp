@@ -34,9 +34,7 @@ void CLEDService::update()
         m_LedStrip->m_Factor = requested.brightness / 100.0;
         m_LedStrip->setColor(requested.red, requested.green, requested.blue);
         m_LedStrip->applyModeAndColor();
-        mqtt_events::sendStateTopic(m_LedStrip->getColor(),
-                                    m_LedStrip->m_LEDMode == LedStrip::LEDModes::on,
-                                    m_LedStrip->m_Factor);
+        mqtt_events::publishStrip(m_LedStrip);
     }
     m_Handoff.publish(readStrip());
 }

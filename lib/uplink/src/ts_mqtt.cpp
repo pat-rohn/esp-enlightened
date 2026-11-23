@@ -2,7 +2,6 @@
 
 #include "ts_mqtt.h"
 #include <ArduinoJson.h>
-#include "ha_metric.h"
 #include "timeseries.h"
 
 using namespace timeseries;
@@ -10,11 +9,11 @@ namespace ts_mqtt
 {
     namespace
     {
-        bool publishJson(MqttClient *client, const String &topic, const JsonDocument &document)
+        bool publishText(MqttClient *client, const String &topic, const String &payload, bool retain)
         {
             // Stream with a known size; the buffered mode truncates payloads above the 128/256 byte TX buffer.
-            client->beginMessage(topic, static_cast<unsigned long>(measureJson(document)), true);
-            serializeJson(document, *client);
+            client->beginMessage(topic, static_cast<unsigned long>(payload.length()), retain);
+            client->print(payload);
             return client->endMessage() == 1;
         }
     }
@@ -97,108 +96,36 @@ namespace ts_mqtt
         return mqttReported || CTimeseries::reportHealth(health);
     }
 
+    void CTimeseriesMQTT::rediscover()
+    {
+        m_DiscoveredMetrics.clear();
+        m_DiagnosticsDiscovered = false;
+    }
+
+    ha::DeviceInfo CTimeseriesMQTT::deviceInfo(const String &device) const
+    {
+        ha::DeviceInfo info = m_DeviceInfo;
+        info.id = device;
+        return info;
+    }
+
     void CTimeseriesMQTT::publishMeasurementDiscovery(const String &metric)
     {
-        const ha_metric::Meta meta = ha_metric::metaFor(metric);
-
-        JsonDocument doc;
-        doc["name"] = metric;
-        doc["unique_id"] = "enlightened_" + m_DeviceID + "_" + metric;
-        doc["state_topic"] = "iotedge/" + m_DeviceID + "/state/" + metric;
-        doc["state_class"] = meta.stateClass;
-        if (meta.unit != nullptr)
-        {
-            doc["unit_of_measurement"] = meta.unit;
-        }
-        if (meta.deviceClass != nullptr)
-        {
-            doc["device_class"] = meta.deviceClass;
-        }
-        doc["availability_topic"] = "iotedge/" + m_DeviceID + "/availability";
-        doc["payload_available"] = "online";
-        doc["payload_not_available"] = "offline";
-        JsonObject device = doc["device"].to<JsonObject>();
-        device["identifiers"].to<JsonArray>().add("enlightened:" + m_DeviceID);
-        device["name"] = m_DeviceID;
-        device["manufacturer"] = "esp-enlightened";
-        publishJson(m_Client, "homeassistant/sensor/" + m_DeviceID + "_" + metric + "/config", doc);
+        const ha::Message message =
+            ha::measurementDiscovery(deviceInfo(m_DeviceID), metric, m_ExpireAfterSeconds);
+        publishText(m_Client, message.topic, message.payload, message.retain);
     }
 
     bool CTimeseriesMQTT::publishDiscovery(const DeviceHealth &health)
     {
-        struct Entity
+        ha::DeviceInfo info = deviceInfo(health.Device);
+        if (info.swVersion.isEmpty())
         {
-            const char *component;
-            const char *metric;
-            const char *name;
-            const char *valueTemplate;
-            const char *unit;
-            const char *deviceClass;
-        };
-        static const Entity entities[] = {
-            {"sensor", "firmware_version", "Firmware version", "{{ value_json.firmware_version }}", nullptr, nullptr},
-            {"sensor", "uptime", "Uptime", "{{ value_json.uptime_seconds }}", "s", "duration"},
-            {"sensor", "wifi_rssi", "Wi-Fi RSSI", "{{ value_json.wifi_rssi }}", "dBm", "signal_strength"},
-            {"sensor", "free_heap", "Free heap", "{{ value_json.free_heap_bytes }}", "B", "data_size"},
-            {"sensor", "sensor_age", "Sensor freshness", "{{ value_json.sensor_age_seconds }}", "s", "duration"},
-            {"binary_sensor", "time_synced", "Clock synchronized", "{{ 'ON' if value_json.time_synced else 'OFF' }}", nullptr, nullptr},
-        };
-
-        const String deviceID = "enlightened:" + health.Device;
-        const String availabilityTopic = "iotedge/" + health.Device + "/availability";
-        const String healthTopic = "iotedge/" + health.Device + "/health";
-
-        auto fillDevice = [&](JsonDocument &doc)
-        {
-            doc["availability_topic"] = availabilityTopic;
-            doc["payload_available"] = "online";
-            doc["payload_not_available"] = "offline";
-            JsonObject device = doc["device"].to<JsonObject>();
-            device["identifiers"].to<JsonArray>().add(deviceID);
-            device["name"] = health.Device;
-            device["manufacturer"] = "esp-enlightened";
-            device["model"] = "esp-enlightened";
-            device["sw_version"] = health.FirmwareVersion;
-        };
-
-        // Connectivity follows the retained availability topic (LWT/birth) only.
-        JsonDocument connectivity;
-        connectivity["name"] = "Connectivity";
-        connectivity["unique_id"] = "enlightened_" + health.Device + "_connectivity";
-        connectivity["state_topic"] = availabilityTopic;
-        connectivity["payload_on"] = "online";
-        connectivity["payload_off"] = "offline";
-        connectivity["device_class"] = "connectivity";
-        connectivity["entity_category"] = "diagnostic";
-        JsonObject connectivityDevice = connectivity["device"].to<JsonObject>();
-        connectivityDevice["identifiers"].to<JsonArray>().add(deviceID);
-        connectivityDevice["name"] = health.Device;
-        connectivityDevice["manufacturer"] = "esp-enlightened";
-        connectivityDevice["model"] = "esp-enlightened";
-        connectivityDevice["sw_version"] = health.FirmwareVersion;
-        if (!publishJson(m_Client, "homeassistant/binary_sensor/" + health.Device + "_connectivity/config", connectivity))
-        {
-            return false;
+            info.swVersion = health.FirmwareVersion;
         }
-
-        for (const Entity &entity : entities)
+        for (const ha::Message &message : ha::healthDiscovery(info))
         {
-            JsonDocument doc;
-            doc["name"] = entity.name;
-            doc["unique_id"] = "enlightened_" + health.Device + "_" + entity.metric;
-            doc["state_topic"] = healthTopic;
-            doc["value_template"] = entity.valueTemplate;
-            doc["entity_category"] = "diagnostic";
-            if (entity.unit != nullptr)
-            {
-                doc["unit_of_measurement"] = entity.unit;
-            }
-            if (entity.deviceClass != nullptr)
-            {
-                doc["device_class"] = entity.deviceClass;
-            }
-            fillDevice(doc);
-            if (!publishJson(m_Client, String("homeassistant/") + entity.component + "/" + health.Device + "_" + entity.metric + "/config", doc))
+            if (!publishText(m_Client, message.topic, message.payload, message.retain))
             {
                 return false;
             }

@@ -19,6 +19,7 @@ void CSunriseAlarm::applySettings(const configman::SunriseSettings &settings)
     if (!m_Settings.IsActivated && m_IsAlarmActive)
     {
         Serial.println("Alarm deactivated - stop running sunrise");
+        m_WasStopped = true;
         stopSunrise();
     }
     auto doc = configman::serializeSunrise(&settings);
@@ -63,7 +64,7 @@ bool CSunriseAlarm::run()
     {
         Serial.printf("Activate Sunrise: %ld:%ld (%f)\n",
                       currentTime.first, currentTime.second, m_Settings.SunriseLightTime);
-        beginSunrise(m_Settings.SunriseLightTime * 60.0);
+        beginSunrise(m_Settings.SunriseLightTime * 60.0, false);
         return true;
     }
 
@@ -88,7 +89,7 @@ double CSunriseAlarm::progress() const
 void CSunriseAlarm::startTest(double durationSeconds)
 {
     Serial.printf("Test sunrise over %f s\n", durationSeconds);
-    beginSunrise(durationSeconds);
+    beginSunrise(durationSeconds, true);
 }
 
 void CSunriseAlarm::requestTest(double durationSeconds)
@@ -107,13 +108,19 @@ void CSunriseAlarm::startRequestedTest()
 
 void CSunriseAlarm::interruptAlarm()
 {
+    if (m_IsAlarmActive)
+    {
+        m_WasStopped = true;
+    }
     m_AlarmEndTime = millis();
 }
 
 // The light starts dark and reaches full brightness `durationSeconds` later,
 // so the sunrise *begins* at the alarm time rather than finishing there.
-void CSunriseAlarm::beginSunrise(double durationSeconds)
+void CSunriseAlarm::beginSunrise(double durationSeconds, bool test)
 {
+    m_IsTest = test;
+    m_WasStopped = false;
     m_IsAlarmActive = true;
     m_AlarmStartTime = millis();
     m_AlarmEndTime = m_AlarmStartTime + static_cast<unsigned long>(durationSeconds * 1000.0);
@@ -127,7 +134,7 @@ void CSunriseAlarm::beginSunrise(double durationSeconds)
     m_LedStrip->runModeAction();
     // On, at the brightness it is heading for: Home Assistant has no notion of
     // a ramp, and 0 would read as off.
-    mqtt_events::sendStateTopic(m_LedStrip->getColor(), true, 1.0);
+    mqtt_events::publishStrip(m_LedStrip);
 }
 
 void CSunriseAlarm::stopSunrise()
@@ -141,5 +148,5 @@ void CSunriseAlarm::stopSunrise()
     }
 
     m_LedStrip->applyModeAndColor();
-    mqtt_events::sendStateTopic(m_LedStrip->getColor(), false, m_LedStrip->m_Factor);
+    mqtt_events::publishStrip(m_LedStrip);
 }

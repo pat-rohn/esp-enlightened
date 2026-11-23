@@ -5,11 +5,44 @@
 
 namespace uplink
 {
+    CMqttSession *CMqttSession::s_Instance = nullptr;
+
     CMqttSession::CMqttSession(const Settings &settings, logging::CLogger *logger)
         : m_Settings(settings), m_Logger(logger), m_Client(m_WifiClient)
     {
         // The library waits 30 s for the broker's answer, and the loop with it.
         m_Client.setConnectionTimeout(kBrokerAnswerTimeoutMs);
+        // The client takes a plain function; there is one session.
+        s_Instance = this;
+        m_Client.onMessage(onMessage);
+    }
+
+    void CMqttSession::onMessage(int messageSize)
+    {
+        if (s_Instance == nullptr)
+        {
+            return;
+        }
+        MqttClient &client = s_Instance->m_Client;
+        const String topic = client.messageTopic();
+        String payload;
+        if (messageSize > 0 && static_cast<size_t>(messageSize) <= MqttRouter::kMaxPayload)
+        {
+            payload.reserve(messageSize);
+        }
+        while (client.available())
+        {
+            const int c = client.read();
+            if (c < 0)
+            {
+                break;
+            }
+            if (payload.length() <= MqttRouter::kMaxPayload)
+            {
+                payload += static_cast<char>(c);
+            }
+        }
+        s_Instance->m_Router.enqueue(topic, payload);
     }
 
     void CMqttSession::publishAvailability(const char *state)
@@ -84,6 +117,11 @@ namespace uplink
         m_Backoff.succeed();
         Serial.printf("MQTT: Connected to %s:%d\n", broker.c_str(), m_Settings.port);
         publishAvailability("online");
+        for (const String &filter : m_Router.filters())
+        {
+            Serial.printf("MQTT: subscribe %s\n", filter.c_str());
+            m_Client.subscribe(filter);
+        }
         return true;
     }
 
@@ -93,6 +131,7 @@ namespace uplink
         {
             m_Client.poll();
         }
+        m_Router.dispatch();
     }
 
     void CMqttSession::stop()

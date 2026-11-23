@@ -1,7 +1,7 @@
 {
   "name": "enlightened-uplink",
   "version": "0.1.0",
-  "description": "Sending to go-iotedge: ingest body codec, HTTP and MQTT timeseries, health, remote log, MQTT session with Home Assistant discovery.",
+  "description": "Sending to go-iotedge: ingest body codec, HTTP and MQTT timeseries, health, remote log, MQTT session with its topic router, and Home Assistant discovery of the sensors and health.",
   "frameworks": "arduino",
   "platforms": ["espressif32", "espressif8266"]
 }

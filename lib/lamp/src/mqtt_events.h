@@ -1,43 +1,25 @@
-
 #ifndef MQTT_EVENTS_H
 #define MQTT_EVENTS_H
 
 #include <Arduino.h>
 #include "ArduinoMqttClient.h"
-#include <array>
 #include "domain/light_command.h"
+#include "ledstrip.h"
 
-#ifdef ESP8266
-#include <ESP8266WiFi.h>
-#include <ESP8266HTTPClient.h>
-#endif /* ESP8266 */
-
-#ifdef ESP32
-#include "WiFi.h"
-#include <HTTPClient.h>
-#endif /* ESP32 */
-
+// The light in Home Assistant: JSON schema on <MQTTTopic>json/set and
+// <MQTTTopic>json/status. The discovery config comes from ha_lamp (H6), so no
+// YAML is needed; the topics are the ones a hand-written YAML light used.
 namespace mqtt_events
 {
-/*
-Light JSON Topic used for Home Assistant:
-  light:
-    - name: "JSON light"
-      schema: json
-      state_topic: "mylamp/json/status"
-      command_topic: "mylamp/json/set"
-      brightness: true
-      brightness_scale: 100
-      color_mode: true
-      supported_color_modes: ["rgb"]
-*/
-
-    void setup(MqttClient *mqttClient, const String topic);
-    void subscribe();
-    // True when a command arrived. CMqttSession::poll() does the receiving.
+    void setup(MqttClient *mqttClient, const String &topic);
+    // The router hands json/set payloads here; handleMQTT() in loop() applies
+    // them through poll().
+    void onCommand(const String &payload);
+    // True when a command arrived.
     bool poll(LightCommand &received);
-    void onMqttMessage(int messageSize);
-    void sendStateTopic(std::array<uint8_t, 3> colors, bool on, double factor);
+    // What the strip shows, retained, so HA knows it after a restart (F1).
+    // Any mode but off is ON; an animation is reported as its effect.
+    void publishStrip(LedStrip *leds);
 }
 
 #endif
