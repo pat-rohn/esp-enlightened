@@ -322,7 +322,13 @@ connect / HA birth (F3).
 - Per-day `text` entities or one schedule entity? Per-day is easier to use in
   HA, but adds 14 entities.
 - The wake light has one schedule for every day; the alarm has one per
-  weekday. Does the wake light need weekend times (in the firmware first),
-  or is the W4 override enough?
+  weekday. Suggestion (2026-11-23, not decided): an optional `Days` list per
+  schedule entry, with the alarm's weekday names (`["Saturday","Sunday"]`).
+  Absent means every day, so stored configs keep working. Two entries may
+  then share a time if their days don't overlap. In the HA line:
+  `07:30 green 15 Mon-Fri, 08:30 green 15 Sat-Sun, 19:30 red 15`.
+  Touches firmware (`evaluate()` looks back across days, codec, page), the
+  app (the editor must keep `Days`, or a save from an old app drops them) and
+  enlightened-protocol. W4 stays useful for holidays.
 - Publish a "next alarm" timestamp? It is useful for HA automations
   (heating, coffee) but needs the computation on the device.
