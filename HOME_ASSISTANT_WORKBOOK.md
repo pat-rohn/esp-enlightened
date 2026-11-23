@@ -322,7 +322,7 @@ connect / HA birth (F3).
 - Per-day `text` entities or one schedule entity? Per-day is easier to use in
   HA, but adds 14 entities.
 - The wake light has one schedule for every day; the alarm has one per
-  weekday. Suggestion (2026-11-23, not decided): an optional `Days` list per
+  weekday. Decided 2026-11-23: keep one schedule for every day for now. Suggestion if it comes back: an optional `Days` list per
   schedule entry, with the alarm's weekday names (`["Saturday","Sunday"]`).
   Absent means every day, so stored configs keep working. Two entries may
   then share a time if their days don't overlap. In the HA line:
