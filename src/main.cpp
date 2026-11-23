@@ -103,6 +103,8 @@ ts_mqtt::CTimeseriesMQTT *mqttSeries = nullptr;
 #if HAS_LAMP
 std::unique_ptr<CHaBridge> haBridge;
 #endif
+// Home Assistant sent its birth message: announce again from loop().
+bool haOnlineAgain = false;
 
 bool hasSensors = false;
 // A failed sensor search blocks for seconds (the SCD4x probe), so retries
@@ -394,13 +396,12 @@ void configureDevice()
       mqttSeries = series.get();
       timeSeries = std::move(series);
       // Home Assistant's birth message: it lost the retained discovery.
+      // Only a flag: loop() does the work, outside the MQTT poll.
       mqtt->router().add("homeassistant/status", [](const String &, const String &payload)
                          {
                            if (payload == "online")
                            {
-                             Serial.println("HA: online again, announcing");
-                             announceToHomeAssistant();
-                             reportDeviceHealth();
+                             haOnlineAgain = true;
                            } });
     }
     else
@@ -834,6 +835,12 @@ void loop()
   if (mqtt != nullptr)
   {
     mqtt->poll();
+  }
+  if (haOnlineAgain)
+  {
+    haOnlineAgain = false;
+    Serial.println("HA: online again, announcing");
+    announceToHomeAssistant();
   }
 #if HAS_LAMP
   const bool lightFromMqtt = handleMQTT();
