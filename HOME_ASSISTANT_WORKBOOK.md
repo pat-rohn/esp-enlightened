@@ -25,6 +25,45 @@ The alarm config that has to keep working unchanged:
 }
 ```
 
+## Status (2026-11-23, branch `wake-light`)
+
+Done: H1–H6, F1–F9, F11 (W1–W3), T1–T4 and the cross-repo items. Open: F10
+(OTA `update` entity, needs a design in go-iotedge), W4 (override), T5 (HA in
+Docker), the security note and the open questions below.
+
+How it turned out, where it differs from the plan above:
+
+- Code: `lib/uplink/src/mqtt_router.*` (H1, one callback, filters subscribed
+  per connection, messages handed out in `loop()`), `lib/uplink/src/ha_discovery.*`
+  (device block, sensor and health discovery, `ha::Publisher` seam),
+  `lib/lamp/src/domain/ha_lamp.*` (H2, W1: entities, state JSON, commands,
+  schedule line, next alarm; host-tested), `lib/lamp/src/ha_bridge.*` (H3–H5,
+  W2–W3: publishes state when it changes, checked once a second, and the
+  sunrise events). `alarm_ha` became `ha_lamp`, as it also covers the wake
+  light, display, light and device commands.
+- Command topics are `iotedge/<device>/<group>/<field>/set` for the groups
+  `alarm`, `wakelight`, `display` and `device` (restart, CO2 calibration).
+  The full list is in enlightened-protocol `mqtt/topics.md`.
+- The light is announced only when `MQTTTopic` is set (otherwise every device
+  would share `json/set`). A light added by hand in HA's YAML on the same
+  topics can be removed.
+- "ON" from HA keeps a running effect (HA sends it with every brightness
+  change); `solid` is the effect for the plain light.
+- Light state on MQTT goes out after `/api/status` has the new light, so a
+  client reading both agrees (`mqtt_light.py` caught the old order).
+- T2: vectors `ha-commands`, `ha-alarm-state`, `ha-wakelight-state`,
+  `ha-display-state`, `ha-discovery`; the firmware writes the outputs with
+  `HA_VECTORS_WRITE=1`. T3: `enlightened-protocol/ha/`, 7 tests, pass with
+  HA 2025.12.4 (at home, pinned) and 2026.10.4. HA skips a second retained
+  message on a topic, so live states are fired without the flag there.
+- T4 is `test/integration/mqtt_home_assistant.py` (not `mqtt_alarm.py`).
+  It passed on AnnaLight and flamelight, as did `mqtt_light.py` and
+  `api_contract.py --mutations --commands`.
+- Flash: the Feather with `ENABLE_DISPLAY` was already at 98.6 % and now
+  needs 101 %. AnnaLight has no display and is built without it
+  (`annalight_ota` in the local `platformio.ini`, 95 %); the Feather example
+  env and CI leave the display out too. The S3 still builds the display.
+
 ## Principle: HA is a third client of the stored config
 
 The web page and the app change the alarm by sending a `SunriseSettings`
@@ -66,22 +105,22 @@ so the device page stays readable.
 
 ## Firmware steps
 
-- [ ] **H1 Message router.** ArduinoMqttClient has a single `onMessage`
+- [x] **H1 Message router.** ArduinoMqttClient has a single `onMessage`
   callback, which `mqtt_events::subscribe()` takes for the light today. Replace
   it with a router that dispatches on `messageTopic()` (light, alarm, later the
   wake light). Subscribing stays "once per new connection" (`mqtt->connect()`).
-- [ ] **H2 Pure codec `alarm_ha`** (host-tested, `lib/lamp/src/domain/`):
+- [x] **H2 Pure codec `alarm_ha`** (host-tested, `lib/lamp/src/domain/`):
   command topic + payload → partial `{"SunriseSettings": {...}}` document,
   and `SunriseSettings` + running flag → state JSON. Unknown fields and bad
   payloads are ignored and logged, never applied.
-- [ ] **H3 Apply commands** through the staged-config path, the same one
+- [x] **H3 Apply commands** through the staged-config path, the same one
   `POST /api/config` uses. The test button calls `requestTest()`.
-- [ ] **H4 Publish state** after connecting, after every `applyStagedConfig()`,
+- [x] **H4 Publish state** after connecting, after every `applyStagedConfig()`,
   and when a sunrise starts or ends.
-- [ ] **H5 Discovery** next to `publishDiscovery()` in `ts_mqtt.cpp`, same
+- [x] **H5 Discovery** next to `publishDiscovery()` in `ts_mqtt.cpp`, same
   device block and availability. Only on `HAS_LAMP` builds and only when the
   device reports the `alarm` feature.
-- [ ] **H6 (optional) Light discovery**: `light`, `schema: json`, on the
+- [x] **H6 (optional) Light discovery**: `light`, `schema: json`, on the
   existing `json/status` / `json/set` topics, which replaces the hand-written
   YAML without changing topics.
 
@@ -95,47 +134,47 @@ first.
 
 ### Small fixes to what exists
 
-- [ ] **F1 Retain the light state.** `mqtt_events::sendStateTopic()` publishes
+- [x] **F1 Retain the light state.** `mqtt_events::sendStateTopic()` publishes
   `<MQTTTopic>json/status` without the retain flag. After HA or the broker
   restarts, the light shows "unknown" until someone touches it.
-- [ ] **F2 Richer device block**, one helper shared by every discovery message
+- [x] **F2 Richer device block**, one helper shared by every discovery message
   (sensors, health, alarm, light):
   - `configuration_url: http://<ip>/`: "Visit" link on the HA device page
     (republish when the IP changes);
   - `connections: [["mac", "<mac>"]]`: HA merges the device with router and
     network integrations;
   - `model` from the board or build env, plus `hw_version`.
-- [ ] **F3 HA birth message.** Subscribe to `homeassistant/status`. On
+- [x] **F3 HA birth message.** Subscribe to `homeassistant/status`. On
   `online`, publish discovery and every state again. This covers HA restarting
   while the device stays connected. go-iotedge's broker keeps retained messages
   only in memory, so a broker restart loses them too. The device does publish
   them again on its reconnect, but only through `m_DiscoveredMetrics` and
   `m_DiagnosticsDiscovered`, which F3 should reset in one place.
-- [ ] **F4 `expire_after` on measurement sensors**, a few times
+- [x] **F4 `expire_after` on measurement sensors**, a few times
   `MeasureInterval`, or the deep sleep time on sleeping devices. A dead sensor
   then shows "unavailable" instead of its last value.
 
 ### New controls
 
-- [ ] **F5 Light effects.** Add `effect: true` and an `effect_list` with the
+- [x] **F5 Light effects.** Add `effect: true` and an `effect_list` with the
   `LedStrip::LEDModes` `campfire`, `colorful`, `sunrise` and `pulse` to the
   light's discovery (H6). `parseLightCommand()` and the state JSON need the
   `effect` field.
-- [ ] **F6 Physical buttons as HA triggers.** `device_automation` discovery
+- [x] **F6 Physical buttons as HA triggers.** `device_automation` discovery
   (`homeassistant/device_automation/<device>_button1_short/config`, …) for
   short and long presses of button 1 and 2. The device publishes the press on
   `iotedge/<device>/button/<n>` and keeps its local action. Lets a button run
   any HA automation.
-- [ ] **F7 Alarm events.** An `event` entity (or device triggers) with
+- [x] **F7 Alarm events.** An `event` entity (or device triggers) with
   `event_types: [sunrise_started, sunrise_finished, sunrise_stopped]`, the last
   one for a stop by button. Together with the "next alarm" timestamp this is
   the main reason to have the alarm in HA: coffee machine, blinds, heating.
-- [ ] **F8 Buttons**, `entity_category: config`:
+- [x] **F8 Buttons**, `entity_category: config`:
   - Restart (same flag as `POST /restart`, so a staged config is saved first);
   - Stop sunrise (`CSunriseAlarm::interruptAlarm()`, run from `loop()`);
   - CO2 calibration (same checks as `/api/sensors/calibrate`: sensor present,
     two minutes of measuring).
-- [ ] **F9 Display.** Backlight on/off and brightness as a `light` (or a
+- [x] **F9 Display** (brightness and night brightness as `number`s; no backlight switch, the firmware has none). Backlight on/off and brightness as a `light` (or a
   `number`), plus a `number` for `NightBrightness`. Goes through the
   staged-config path like the alarm.
 
@@ -154,7 +193,7 @@ first.
 Five layers, cheapest first. T1–T4 run without Home Assistant installed. Each
 optional layer skips when its tools are missing, like the protocol vectors do.
 
-- [ ] **T1 Firmware host tests** (`pio test -c platformio-tests.ini -e native`):
+- [x] **T1 Firmware host tests** (`pio test -c platformio-tests.ini -e native`):
   - `alarm_ha` codec: `SunriseSettings` → state JSON; every command topic and
     payload → partial document → the codec's merge → the expected
     `SunriseSettings`. Other days and fields stay unchanged.
@@ -172,12 +211,12 @@ optional layer skips when its tools are missing, like the protocol vectors do.
     subscription, everything is retained, no topic ends in `/data` or
     `/health`. Includes F1 (light state retained) and F3 (birth message
     publishes everything again).
-- [ ] **T2 Protocol vectors** in `enlightened-protocol`: `vectors/ha-alarm/`
+- [x] **T2 Protocol vectors** in `enlightened-protocol`: `vectors/ha-alarm/`
   with the state JSON, every command (topic, payload, resulting config), and
   the discovery payloads. Schemas in `schemas/`, topics in `mqtt/topics.md`.
   The firmware's native tests compare against them, and go-iotedge gets the
   regression test that alarm topics are ignored.
-- [ ] **T3 Contract test against real Home Assistant (no broker, no device).**
+- [x] **T3 Contract test against real Home Assistant (no broker, no device).**
   `pytest-homeassistant-custom-component` (PyPI) packages HA core's test
   fixtures: an in-process `hass`, a mocked MQTT client (`mqtt_mock`,
   `mqtt_mock_entry`) and `async_fire_mqtt_message()`. The test:
@@ -194,7 +233,7 @@ optional layer skips when its tools are missing, like the protocol vectors do.
   is pinned to one HA release and pulls in HA core, so it gets its own venv and
   `requirements.txt` (`enlightened-protocol/ha/`). Pin it to the HA version
   that runs at home and update it when HA is updated. Skip when not installed.
-- [ ] **T4 Live device test**, `test/integration/mqtt_alarm.py`, written like
+- [x] **T4 Live device test**, `test/integration/mqtt_alarm.py`, written like
   `mqtt_light.py` (plain sockets, no packages):
   - retained discovery and state appear after connecting;
   - each command shows up in `GET /api/config` and survives a restart;
@@ -225,7 +264,7 @@ optional layer skips when its tools are missing, like the protocol vectors do.
     password (any username), as it already must.
   - The server's own HA messages go through the inline client and are skipped
     by `OnPublished`, so nothing loops.
-- [ ] **go-iotedge regression test**: add alarm topics next to the `json/set`
+- [x] **go-iotedge regression test**: add alarm topics next to the `json/set`
   test in `iotedge_regression_test.go` (no error log, data buffer stays empty).
 - [ ] **Security note**: `IngestAuth` defaults to `off`. Then anyone on the LAN
   who can reach port 1883 can change the alarm, as they already can switch the
@@ -237,9 +276,9 @@ optional layer skips when its tools are missing, like the protocol vectors do.
   device-based discovery (`homeassistant/device/<sensor-id>/config`). The
   firmware uses one config topic per entity today. Keep that for the alarm too,
   and move everything together if device discovery comes.
-- [ ] **enlightened-protocol**: add the alarm topics and payloads to
+- [x] **enlightened-protocol**: add the alarm topics and payloads to
   `mqtt/topics.md`, with vectors for the state JSON and every command.
-- [ ] **iot-workspace skill**: extend the MQTT table.
+- [x] **iot-workspace skill**: extend the MQTT table.
 - [ ] **enlightened app**: nothing to change (it talks HTTP to the device), but
   test that an alarm changed in HA shows up in the app.
 
@@ -290,14 +329,14 @@ connect / HA birth (F3).
 
 ### Steps
 
-- [ ] **W1 Schedule line codec** (pure, host-tested, next to `wake_light.h`):
+- [x] **W1 Schedule line codec** (pure, host-tested, next to `wake_light.h`):
   `Schedule` ↔ `"HH:MM state fade, ..."`. Accept `7:30` and `07:30`, extra
   spaces, an empty line for an empty schedule. Write it in a fixed form, sorted
   by time.
-- [ ] **W2** Subscribe through the H1 router, apply through H3, discovery
+- [x] **W2** Subscribe through the H1 router, apply through H3, discovery
   through H5 (only when the build has the lamp and `WakeLight` is in the
   config).
-- [ ] **W3** Publish state on change (keep the last published state in
+- [x] **W3** Publish state on change (keep the last published state in
   `CWakeLight`'s caller, not in the pure code).
 - [ ] **W4 (new firmware feature, optional) Override**: a `select` `auto`,
   `red`, `orange`, `green`, `off` that holds until the next scheduled switch,
