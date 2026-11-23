@@ -12,7 +12,7 @@ when the network, the broker or HA are down.
 | Health diagnostics | yes, discovery | `iotedge/<device>/health` + `availability` |
 | Light | only through hand-written YAML | `<MQTTTopic>json/set` / `json/status`, JSON schema ([mqtt_events.h](lib/lamp/src/mqtt_events.h)) |
 | Sunrise alarm | **no** | only HTTP: `/api/config` (`SunriseSettings`), `/api/alarm/test`, `/api/status` (`Alarm.IsActivated`, `Alarm.IsRunning`) |
-| Wake light | **no** | in progress on branch `wake-light`, see below |
+| Wake light | **no** | only HTTP: `/api/config` (`WakeLight`), `/api/status` (`WakeLight.State`, `Fading`) |
 
 The alarm config that has to keep working unchanged:
 
@@ -147,7 +147,7 @@ first.
   of every device from health reports) or a release file. HA's install command
   starts the existing OTA path, and the device reports progress in the state
   JSON. Needs a design in go-iotedge first.
-- [ ] **F11 Wake light**: see the section below.
+- [ ] **F11 Wake light**: see "Kid wake-up light" below (W1–W4).
 
 ## Testing
 
@@ -245,22 +245,84 @@ optional layer skips when its tools are missing, like the protocol vectors do.
 
 ## Kid wake-up light (OK-to-wake)
 
-> Pending: another session is implementing this on branch `wake-light`
-> (`WakeLightSettings`, `lib/lamp/src/domain/wake_light.h`,
-> `wake_light_service.*`). This section will be filled in once it is finished.
+Done on branch `wake-light` (`55c0d8a`, `6475827`), contract in
+enlightened-protocol `1b6c3e6`. No MQTT or HA yet.
 
-What exists so far: the last `Leds` pixels of the strip show red, orange or
-green, set by a daily `Schedule` of up to 8 switches (`At`, `State`,
-`FadeMinutes`). Without a clock the light shows red. `CWakeLight::state()` reports
-`disabled`, `no-clock`, `off`, `red`, `orange` or `green`.
+What it does: the last `WakeLight.Leds` pixels (0 = off) show red, orange or
+green over whatever the rest of the strip shows. A daily `Schedule` of at most
+8 entries `{At "HH:MM", State off|red|orange|green, FadeMinutes 0..120}`, with
+distinct times, decides the colour. A fade ends at its switch time. Without a
+set clock the light shows red. The colours (`Red`, `Orange`, `Green`, each
+`{Red, Green, Blue}`) include the brightness. A `PUT /api/config` replaces the
+whole schedule and applies live (`checkWebpageTriggers()` calls
+`wakeLight->applySettings()`). `/api/status` reports
+`WakeLight {State disabled|no-clock|off|red|orange|green, Fading}`.
+Code: `lib/lamp/src/domain/wake_light.h` (pure), `lib/lamp/src/wake_light_service.*`.
 
-First ideas for HA, to be checked against the finished version: a `sensor`
-(`device_class: enum`) with the current state, and perhaps a `select` to
-override it for a while ("green now" on a weekend).
+Same principle as the alarm: HA writes through the staged-config path, and the
+light keeps following its schedule without HA.
+
+### Entities
+
+| Entity | HA platform | Backed by |
+| --- | --- | --- |
+| Wake light | `sensor`, `device_class: enum`, options `disabled`, `no-clock`, `off`, `red`, `orange`, `green` | `CWakeLight::state()`; `Fading` and the next switch as attributes (`json_attributes_topic`) |
+| Wake light schedule | `text`, `entity_category: config` | the whole `Schedule` as one line, e.g. `07:30 green 15, 19:30 red 15` |
+| Wake light LEDs | `number` 0..`NumberOfLEDs`, `entity_category: config` | `Leds` (0 turns it off) |
+
+- **One schedule entity, not slots.** The list has a variable length and a PUT
+  replaces it whole, so one `text` maps 1:1 to it. 8 entries × ~16 characters
+  stays well under HA's 255-character limit for `text`. Fixed slots would need
+  24 entities (time, state, fade × 8). The firmware parses the line into a
+  `{"WakeLight":{"Schedule":[...]}}` document and the codec's checks apply
+  (at most 8, distinct times, known states, fade 0..120). A bad line changes
+  nothing, and the state topic then shows the stored schedule again.
+- **Colours stay on the device page and in the app.** Three `light` entities
+  for "the colour shown when red" would confuse in HA.
+- **Automations come for free** from the enum sensor: "notify when it turns
+  green", "no-clock for 10 minutes → warn the parents".
+
+Topics: state `iotedge/<device>/wakelight/state` (retained JSON: `State`,
+`Fading`, `Leds`, `Schedule` line, next switch); commands
+`iotedge/<device>/wakelight/<field>/set`. Publish when the state or `Fading`
+changes (`run()` checks once a second), after every applied config, and on
+connect / HA birth (F3).
+
+### Steps
+
+- [ ] **W1 Schedule line codec** (pure, host-tested, next to `wake_light.h`):
+  `Schedule` ↔ `"HH:MM state fade, ..."`. Accept `7:30` and `07:30`, extra
+  spaces, an empty line for an empty schedule. Write it in a fixed form, sorted
+  by time.
+- [ ] **W2** Subscribe through the H1 router, apply through H3, discovery
+  through H5 (only when the build has the lamp and `WakeLight` is in the
+  config).
+- [ ] **W3** Publish state on change (keep the last published state in
+  `CWakeLight`'s caller, not in the pure code).
+- [ ] **W4 (new firmware feature, optional) Override**: a `select` `auto`,
+  `red`, `orange`, `green`, `off` that holds until the next scheduled switch,
+  e.g. "green now" on a weekend morning. It is runtime state, not stored, and
+  lost on restart. This needs a change in `wake_light::evaluate()` and its host
+  tests, and the same field in `/api/status` for the app.
+
+### Tests (adds to T1–T4)
+
+- T1: schedule line round trip, and refusals: 9 entries, two at the same time,
+  `purple`, fade 121, `24:00`, junk. A refused line stages nothing. State only
+  publishes on a change, not every second.
+- T2: `vectors/ha-wakelight/` with state JSON, schedule lines and their
+  `Schedule` documents.
+- T3: the enum sensor accepts every state; `text.set_value` publishes the
+  line unchanged.
+- T4 (`AnnaLight`, which has `Leds 0` now): set `Leds` and a schedule over
+  MQTT, check `/api/config` and `/api/status`, then set both back.
 
 ## Open questions
 
 - Per-day `text` entities or one schedule entity? Per-day is easier to use in
   HA, but adds 14 entities.
+- The wake light has one schedule for every day; the alarm has one per
+  weekday. Does the wake light need weekend times (in the firmware first),
+  or is the W4 override enough?
 - Publish a "next alarm" timestamp? It is useful for HA automations
   (heating, coffee) but needs the computation on the device.
