@@ -18,6 +18,7 @@ namespace configman
     using configuration::Configuration;
     using configuration::Light;
     using configuration::SunriseSettings;
+    using configuration::WakeLightSettings;
     using configuration::Time;
     using configuration::weekday_t;
     using configuration::Monday;

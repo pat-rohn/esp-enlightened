@@ -76,6 +76,19 @@ std::pair<long, long> CTimeHelper::getHoursAndMinutes()
     return std::pair<int, int>(timeinfo.tm_hour, timeinfo.tm_min); // todo: timezone
 }
 
+long CTimeHelper::secondOfDay()
+{
+    if (!isTimeSet())
+    {
+        return -1;
+    }
+    time_t now;
+    struct tm timeinfo;
+    time(&now);
+    localtime_r(&now, &timeinfo);
+    return timeinfo.tm_hour * 3600L + timeinfo.tm_min * 60L + timeinfo.tm_sec;
+}
+
 int CTimeHelper::getWeekDay()
 {
     time_t now;

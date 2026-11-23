@@ -22,6 +22,8 @@ public:
 
     std::pair<long, long> getHoursAndMinutes();
     int getWeekDay();
+    // Local seconds since midnight, or -1 while the clock is not set.
+    long secondOfDay();
 
 private:
     bool m_SyncStarted = false;

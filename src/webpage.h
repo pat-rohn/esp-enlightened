@@ -10,6 +10,7 @@
 #if HAS_LAMP
 #include "leds_service.h"
 #include "sunrise_alarm.h"
+#include "wake_light_service.h"
 #endif
 #include <ESPAsyncWebServer.h>
 #include <atomic>
@@ -67,6 +68,7 @@ namespace webpage
 #if HAS_LAMP
         static void setLEDService(CLEDService *ledService);
         static void setSunriseAlarm(sunrise::CSunriseAlarm *sunriseAlarm);
+        static void setWakeLight(CWakeLight *wakeLight);
 #endif
         static void setTriggerFlag(std::atomic<bool> *restartTriggered);
         static void setButtonsPressed(std::atomic<bool> *buttonPressed1, std::atomic<bool> *buttonPressed2);

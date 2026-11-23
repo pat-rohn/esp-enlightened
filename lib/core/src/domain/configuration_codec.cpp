@@ -1,6 +1,7 @@
 #include "configuration_codec.h"
 
 #include <cstdio>
+#include <cstring>
 #include <string>
 
 namespace configuration
@@ -20,6 +21,43 @@ namespace configuration
             case Sunday: return "Sunday";
             default: return "";
             }
+        }
+
+        const char *wakeStateName(int state)
+        {
+            switch (state)
+            {
+            case WakeRed: return "red";
+            case WakeOrange: return "orange";
+            case WakeGreen: return "green";
+            default: return "off";
+            }
+        }
+
+        bool parseWakeState(const char *text, int &out)
+        {
+            if (text == nullptr)
+            {
+                return false;
+            }
+            for (int state = WakeOff; state <= WakeGreen; ++state)
+            {
+                if (strcmp(text, wakeStateName(state)) == 0)
+                {
+                    out = state;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        JsonDocument serializeLight(const Light &light)
+        {
+            JsonDocument doc;
+            doc["Red"] = light.Red;
+            doc["Green"] = light.Green;
+            doc["Blue"] = light.Blue;
+            return doc;
         }
 
         // Records the first refusal reason. Strict callers (HTTP writes) refuse
@@ -379,6 +417,21 @@ namespace configuration
         docLightHigh["Blue"] = config->LightHigh.Blue;
         doc["LightHigh"] = docLightHigh;
 
+        JsonDocument wakeLight;
+        wakeLight["Leds"] = config->WakeLight.Leds;
+        wakeLight["Red"] = serializeLight(config->WakeLight.Red);
+        wakeLight["Orange"] = serializeLight(config->WakeLight.Orange);
+        wakeLight["Green"] = serializeLight(config->WakeLight.Green);
+        JsonArray schedule = wakeLight["Schedule"].to<JsonArray>();
+        for (const WakeSwitch &entry : config->WakeLight.Schedule)
+        {
+            JsonObject item = schedule.add<JsonObject>();
+            item["At"] = formatTimeOfDay(entry.At);
+            item["State"] = wakeStateName(entry.State);
+            item["FadeMinutes"] = entry.FadeMinutes;
+        }
+        doc["WakeLight"] = wakeLight;
+
         return doc;
     }
 
@@ -537,6 +590,12 @@ namespace configuration
         parsed.LightMedium = pickLight(root, "LightMedium", parsed.LightMedium, mode, error);
         parsed.LightHigh = pickLight(root, "LightHigh", parsed.LightHigh, mode, error);
 
+        const JsonVariantConst wakeLight = root["WakeLight"];
+        if (!wakeLight.isNull())
+        {
+            parsed.WakeLight = deserializeWakeLight(wakeLight, existingConfig.WakeLight, mode, error);
+        }
+
         const JsonVariantConst sunriseSettings = root["SunriseSettings"];
         String sunriseError;
         if (!sunriseSettings.isNull())
@@ -571,6 +630,83 @@ namespace configuration
 
         result.first = true;
         Serial.println("Success: Deserialized config");
+        return result;
+    }
+
+    WakeLightSettings deserializeWakeLight(JsonVariantConst doc,
+                                           const WakeLightSettings &existing,
+                                           ParseMode mode,
+                                           String *error)
+    {
+        WakeLightSettings result = existing;
+        if (!doc.is<JsonObjectConst>())
+        {
+            refuse(mode, error, "WakeLight: expected an object");
+            return result;
+        }
+        result.Leds = pickIntInRange(doc, "Leds", result.Leds, 0, kLedsMax, mode, error);
+        result.Red = pickLight(doc, "Red", result.Red, mode, error);
+        result.Orange = pickLight(doc, "Orange", result.Orange, mode, error);
+        result.Green = pickLight(doc, "Green", result.Green, mode, error);
+
+        const JsonVariantConst schedule = doc["Schedule"];
+        if (schedule.isNull())
+        {
+            return result;
+        }
+        if (!schedule.is<JsonArrayConst>())
+        {
+            refuse(mode, error, "WakeLight.Schedule: expected a list");
+            return result;
+        }
+
+        // The list is replaced whole: a schedule is edited as one thing, and
+        // merging entries by position would mix old and new switch times.
+        // A bad entry refuses the write; read from flash it is skipped, so the
+        // rest of the schedule still runs.
+        std::vector<WakeSwitch> entries;
+        for (const JsonVariantConst item : schedule.as<JsonArrayConst>())
+        {
+            if (static_cast<int>(entries.size()) >= kWakeSwitchesMax)
+            {
+                refuse(mode, error, "WakeLight.Schedule: at most " + String(kWakeSwitchesMax) + " entries");
+                break;
+            }
+            WakeSwitch entry;
+            const JsonVariantConst at = item["At"];
+            if (!at.is<const char *>() || !parseTimeOfDay(at.as<const char *>(), entry.At))
+            {
+                refuse(mode, error, "WakeLight.Schedule: At: expected HH:MM");
+                continue;
+            }
+            const JsonVariantConst state = item["State"];
+            if (!state.is<const char *>() || !parseWakeState(state.as<const char *>(), entry.State))
+            {
+                refuse(mode, error, "WakeLight.Schedule: State: expected off, red, orange or green");
+                continue;
+            }
+            String fadeError;
+            entry.FadeMinutes = pickIntInRange(item, "FadeMinutes", 0, 0, kWakeFadeMinutesMax,
+                                               ParseMode::Strict, &fadeError);
+            if (!fadeError.isEmpty())
+            {
+                refuse(mode, error, "WakeLight.Schedule: " + fadeError);
+                continue;
+            }
+            bool duplicate = false;
+            for (const WakeSwitch &other : entries)
+            {
+                duplicate = duplicate || (other.At.Hours == entry.At.Hours &&
+                                          other.At.Minutes == entry.At.Minutes);
+            }
+            if (duplicate)
+            {
+                refuse(mode, error, "WakeLight.Schedule: two entries at " + formatTimeOfDay(entry.At));
+                continue;
+            }
+            entries.push_back(entry);
+        }
+        result.Schedule = entries;
         return result;
     }
 

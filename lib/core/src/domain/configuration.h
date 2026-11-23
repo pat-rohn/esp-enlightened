@@ -3,6 +3,7 @@
 
 #include <Arduino.h>
 #include <map>
+#include <vector>
 
 namespace configuration
 {
@@ -119,6 +120,51 @@ namespace configuration
         }
     };
 
+    // OK-to-wake light for a child: the last pixels of the strip say whether
+    // the child may get up. Drawn over every light mode (see LedStrip).
+    enum WakeState
+    {
+        WakeOff = 0,
+        WakeRed = 1,
+        WakeOrange = 2,
+        WakeGreen = 3,
+    };
+
+    // From `At` on, every day, the light is `State`. The fade from the
+    // previous state ends at `At`, so the full colour means what it says.
+    struct WakeSwitch
+    {
+        Time At;
+        int State;
+        int FadeMinutes;
+        WakeSwitch() : At(), State(WakeOff), FadeMinutes(0) {}
+        WakeSwitch(Time at, int state, int fadeMinutes)
+            : At(at), State(state), FadeMinutes(fadeMinutes) {}
+    };
+
+    constexpr int kWakeSwitchesMax = 8;
+    constexpr int kWakeFadeMinutesMax = 120;
+
+    struct WakeLightSettings
+    {
+        // Pixels at the end of the strip; 0 turns the wake light off.
+        int Leds;
+        // The colours shown, brightness included: a dim red at night.
+        Light Red;
+        Light Orange;
+        Light Green;
+        std::vector<WakeSwitch> Schedule;
+
+        WakeLightSettings() : Leds(0),
+                              Red(24, 0, 0),
+                              Orange(64, 24, 0),
+                              Green(0, 48, 0),
+                              Schedule{WakeSwitch(Time(7, 30), WakeGreen, 15),
+                                       WakeSwitch(Time(19, 30), WakeRed, 15)}
+        {
+        }
+    };
+
     // Limits for numeric settings, enforced when a config is parsed.
     constexpr int kPinNone = -1;
     constexpr int kPinMax = 48; // ESP32-S3 has the highest GPIO number
@@ -171,6 +217,7 @@ namespace configuration
         int BufferedValues;
         int MeasureInterval;
         DisplaySettings Display;
+        WakeLightSettings WakeLight;
 
         Configuration() : IsConfigured(false),
                           ServerAddress(""),
@@ -206,7 +253,8 @@ namespace configuration
                           DeepSleepTime(-1),
                           BufferedValues(3),
                           MeasureInterval(30),
-                          Display()
+                          Display(),
+                          WakeLight()
         {
         }
 
