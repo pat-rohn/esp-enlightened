@@ -3,6 +3,7 @@
 
 #include <Arduino.h>
 #include <atomic>
+#include <deque>
 
 #include "ArduinoMqttClient.h"
 #include "domain/ha_lamp.h"
@@ -33,9 +34,11 @@ public:
     void attach(uplink::MqttRouter &router);
     void setDeviceInfo(const ha::DeviceInfo &info) { m_DeviceInfo = info; }
     // On every new connection and when HA comes back online: discovery and
-    // every state again.
+    // every state again. Only queues: loop() sends a few messages per pass,
+    // so a burst of ~40 discovery messages never blocks the loop on a full
+    // TCP buffer.
     void announce();
-    // Every loop pass; works once a second.
+    // Every loop pass: sends queued discovery; states once a second.
     void loop();
     // A press of button 1 or 2, for HA's device triggers.
     void buttonPressed(int button);
@@ -48,10 +51,15 @@ private:
     void publishIfChanged(const String &topic, const String &payload, String &last);
     String nextAlarm() const;
 
+    static constexpr size_t kPerPass = 3;
+    static constexpr unsigned long kRetryMs = 500;
+
     Parts m_Parts;
+    std::deque<ha::Message> m_Outbox;
+    unsigned long m_OutboxFailedMs = 0;
+    bool m_OutboxFailed = false;
     String m_Device;
     ha::DeviceInfo m_DeviceInfo;
-    bool m_Announced = false;
     bool m_Co2Announced = false;
     bool m_WasRunning = false;
     unsigned long m_LastRunMs = 0;

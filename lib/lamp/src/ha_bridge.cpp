@@ -54,12 +54,17 @@ void CHaBridge::announce()
 {
     const ha_lamp::Features features = featuresOf(configman::getConfig());
     m_Co2Announced = features.co2Calibration;
-    m_Announced = ha::publishAll(*this, ha_lamp::discovery(m_DeviceInfo, features));
-    Serial.printf("HA: discovery %s\n", m_Announced ? "published" : "failed");
+    m_Outbox.clear();
+    for (const ha::Message &message : ha_lamp::discovery(m_DeviceInfo, features))
+    {
+        m_Outbox.push_back(message);
+    }
+    m_OutboxFailed = false;
+    Serial.printf("HA: %u discovery messages queued\n", static_cast<unsigned>(m_Outbox.size()));
+    // States go out again once discovery is through.
     m_LastAlarm = "";
     m_LastWake = "";
     m_LastDisplay = "";
-    publishStates();
 }
 
 void CHaBridge::loop()
@@ -69,21 +74,37 @@ void CHaBridge::loop()
         return;
     }
     const unsigned long now = millis();
+    if (!m_Outbox.empty())
+    {
+        if (m_OutboxFailed && now - m_OutboxFailedMs < kRetryMs)
+        {
+            return;
+        }
+        for (size_t i = 0; i < kPerPass && !m_Outbox.empty(); ++i)
+        {
+            const ha::Message &message = m_Outbox.front();
+            if (!publish(message.topic, message.payload, message.retain))
+            {
+                m_OutboxFailed = true;
+                m_OutboxFailedMs = now;
+                return;
+            }
+            m_OutboxFailed = false;
+            m_Outbox.pop_front();
+        }
+        return;
+    }
     if (now - m_LastRunMs < 1000)
     {
         return;
     }
     m_LastRunMs = now;
-    if (!m_Announced)
-    {
-        announce();
-        return;
-    }
     // The SCD30 can show up after connecting.
     if (!m_Co2Announced && sensor::co2CalibrationState() != sensor::Co2CalibrationState::none)
     {
-        const ha::Message message = ha_lamp::co2CalibrationDiscovery(m_DeviceInfo);
-        m_Co2Announced = publish(message.topic, message.payload, message.retain);
+        m_Outbox.push_back(ha_lamp::co2CalibrationDiscovery(m_DeviceInfo));
+        m_Co2Announced = true;
+        return;
     }
     publishStates();
 }

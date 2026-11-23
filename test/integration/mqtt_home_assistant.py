@@ -6,6 +6,8 @@ changes over the web API must reach the state topics.
 
 Usage: mqtt_home_assistant.py http://<device> <broker-host> [port]
 Env MQTT_PASSWORD: the ingest token, when go-iotedge enforces it.
+Env TEST_HA_ONLINE=1 also publishes HA's birth message, which every device
+on the broker answers.
 Changes the alarm, the wake light and the light, and sets them all back."""
 import json, os, socket, struct, sys, time, urllib.request
 
@@ -268,13 +270,17 @@ try:
     state = mqtt.wait(light_topic + "json/status", 5, lambda p: json.loads(p).get("effect") == "solid")
     check("solid goes back to the plain light", state is not None and light_mode(0), state)
 
-    # HA's birth message brings discovery and state again.
-    mqtt.drain(0.3)
-    mqtt.publish("homeassistant/status", "online")
-    again = mqtt.drain(1.5)
-    topics = {t for t, _ in again}
-    check("HA online: discovery again", f"homeassistant/switch/{device}_alarm/config" in topics, len(topics))
-    check("HA online: state again", f"iotedge/{device}/alarm/state" in topics)
+    # HA's birth message brings discovery and state again. It reaches every
+    # device on the broker, so only with TEST_HA_ONLINE=1.
+    if os.environ.get("TEST_HA_ONLINE") == "1":
+        mqtt.drain(0.3)
+        mqtt.publish("homeassistant/status", "online")
+        again = mqtt.drain(2.5)
+        topics = {t for t, _ in again}
+        check("HA online: discovery again", f"homeassistant/switch/{device}_alarm/config" in topics, len(topics))
+        check("HA online: state again", f"iotedge/{device}/alarm/state" in topics)
+    else:
+        print("skip HA online (reaches every device; TEST_HA_ONLINE=1 to run it)")
 
     # Restarted HA reads the retained light state.
     reader = Mqtt()
