@@ -125,7 +125,14 @@ public:
     void setCO2Color(double co2Val);
     void setTemperatureColor(double temperature);
 
+    // The last `count` pixels show `color` over whatever the light mode
+    // draws (the wake light). 0 hands them back to the mode. Only sends to the
+    // strip when something changed.
+    void setTailOverlay(int count, uint8_t red, uint8_t green, uint8_t blue);
+
 private:
+    // Every frame goes out through here, so no mode can draw over the overlay.
+    void show();
     void updateLEDs(bool doImmediate, bool ignoreOnNothingChanged = false);
     // Returns how long to wait, varying the speed of the animation.
     int colorfulMode();
@@ -152,6 +159,8 @@ private:
     int m_NrOfPixels;
     bool m_UseAllLEDs;
     PixelColors m_PixelColors;
+    int m_OverlayCount = 0;
+    uint32_t m_OverlayColor = 0;
 
 
 };

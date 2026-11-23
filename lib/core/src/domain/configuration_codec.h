@@ -38,7 +38,7 @@ namespace configuration
 
     // Whether moving from `current` to `next` needs a restart to take effect.
     //
-    // Only the alarm schedule, the light presets and the display's mode,
+    // Only the alarm schedule, the light presets, the wake light and the display's mode,
     // brightness and night hours are picked up live -- the loop re-applies
     // AlarmSettings on every config change, and the button handlers and the
     // display read the rest at use time. Display pins and rotation are not. Everything else was consumed at
@@ -70,6 +70,9 @@ namespace configuration
         ParseMode mode = ParseMode::Lenient, String *error = nullptr);
     SunriseSettings deserializeSunrise(
         JsonVariantConst doc, const SunriseSettings &existing = SunriseSettings(),
+        ParseMode mode = ParseMode::Lenient, String *error = nullptr);
+    WakeLightSettings deserializeWakeLight(
+        JsonVariantConst doc, const WakeLightSettings &existing = WakeLightSettings(),
         ParseMode mode = ParseMode::Lenient, String *error = nullptr);
     AlarmWeekday deserializeDaySetting(
         JsonVariantConst doc, const AlarmWeekday &existing = AlarmWeekday(),

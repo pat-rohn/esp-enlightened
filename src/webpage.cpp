@@ -22,6 +22,7 @@ namespace webpage
 #if HAS_LAMP
   CLEDService *m_LedService;
   sunrise::CSunriseAlarm *m_SunriseAlarm;
+  CWakeLight *m_WakeLight;
 #endif
   std::atomic<bool> *m_RestartTriggered;
   std::atomic<bool> *m_ButtonPressed1;
@@ -201,6 +202,11 @@ namespace webpage
   void CWebPage::setSunriseAlarm(sunrise::CSunriseAlarm *sunriseAlarm)
   {
     m_SunriseAlarm = sunriseAlarm;
+  }
+
+  void CWebPage::setWakeLight(CWakeLight *wakeLight)
+  {
+    m_WakeLight = wakeLight;
   }
 #endif
 
@@ -541,6 +547,15 @@ namespace webpage
                       m_SunriseAlarm != nullptr && m_SunriseAlarm->isRunningOrRequested();
 #else
                   alarm["IsRunning"] = false;
+#endif
+
+#if HAS_LAMP
+                  if (m_WakeLight != nullptr)
+                  {
+                    JsonObject wakeLight = doc["WakeLight"].to<JsonObject>();
+                    wakeLight["State"] = wake_light::statusName(m_WakeLight->state());
+                    wakeLight["Fading"] = m_WakeLight->fading();
+                  }
 #endif
 
                   // The cache the loop fills, never a live read: sensor I/O on

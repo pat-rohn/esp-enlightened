@@ -177,6 +177,7 @@ const S = {
   status: null,       // last /api/status
   config: null,       // last /api/config
   alarm: null,        // working copy of SunriseSettings while editing
+  wake: null,         // working copy of WakeLight while editing
   locked: false,
   online: false,
   saving: false,
@@ -261,6 +262,7 @@ async function loadConfig() {
   // Only adopt the alarm into the working copy when nothing is being edited,
   // so a background poll cannot discard what the user is halfway through.
   if (!S.alarm) S.alarm = structuredClone(S.config.SunriseSettings);
+  if (!S.wake && S.config.WakeLight) S.wake = structuredClone(S.config.WakeLight);
   return S.config;
 }
 
@@ -661,7 +663,9 @@ function renderAlarm() {
       ${S.saving ? "Saving…" : alarmDirty() ? "Save alarm" : "Saved"}</button>
     <button class="ghost" id="testAlarm">Test alarm now</button>
     ${alarmDirty() ? '<button class="flat" id="revertAlarm">Discard changes</button>' : ""}
-  </div>`;
+  </div>
+  <div id="wakeArea"></div>`;
+  renderWake();
 
   $("armed").onchange = (event) => { alarm.IsActivated = event.target.checked; renderAlarm(); };
   $("duration").onchange = (event) => {
@@ -736,6 +740,139 @@ async function testAlarm() {
   }
 }
 
+// --- Wake light -------------------------------------------------------------
+// The last LEDs of the strip tell a child whether it may get up. Lives on the
+// alarm tab, with its own working copy and save button.
+const WAKE_STATES = ["off", "red", "orange", "green"];
+const WAKE_COLOURS = [["Red", "Red: stay in bed"], ["Orange", "Orange: play quietly in the room"],
+  ["Green", "Green: may get up"]];
+const WAKE_STATUS = { "disabled": "Off — set the number of LEDs to use it.",
+  "no-clock": "The clock is not set, so it shows red.", "off": "Now: dark",
+  "red": "Now: red", "orange": "Now: orange", "green": "Now: green" };
+
+function wakeDirty() {
+  return S.config && S.wake &&
+    JSON.stringify(S.wake) !== JSON.stringify(S.config.WakeLight);
+}
+
+function sortWake() {
+  S.wake.Schedule.sort((a, b) => (a.At < b.At ? -1 : a.At > b.At ? 1 : 0));
+}
+
+function renderWake() {
+  const area = $("wakeArea");
+  if (!area) return;
+  if (!S.wake || !has("lamp")) { area.innerHTML = ""; return; }
+  const wake = S.wake;
+  const live = (S.status && S.status.WakeLight) || null;
+  const strip = S.config.NumberOfLEDs > 0 ? S.config.NumberOfLEDs : 0;
+  const times = wake.Schedule.map((entry) => entry.At);
+  const duplicate = times.some((time, index) => times.indexOf(time) !== index);
+  let summary = live ? WAKE_STATUS[live.State] || live.State : "";
+  if (live && live.Fading) summary += ", fading to the next colour";
+
+  area.innerHTML = `
+  <div class="section">Wake light</div>
+  <div class="card">
+    <h2>OK-to-wake light</h2>
+    <p class="small muted">${esc(summary)}</p>
+    <p class="small muted" style="margin-top:6px">The last LEDs of the strip show
+      red, orange or green by the time of day, whatever the rest of the light does.</p>
+    <label class="field" style="margin-top:10px">LEDs at the end of the strip (0 = off)
+      <input type="number" id="wakeLeds" min="0" max="${strip}" value="${wake.Leds}"></label>
+  </div>
+
+  <div class="card">
+    <h2>Schedule</h2>
+    <p class="small muted">Every day, from each time on. The fade ends at that time,
+      so the full colour means what it says.</p>
+    ${wake.Schedule.map((entry, index) => `<div class="row">
+      <input type="time" data-wake-at="${index}" value="${esc(entry.At)}" aria-label="From">
+      <select data-wake-state="${index}" aria-label="Colour">
+        ${WAKE_STATES.map((state) => `<option ${state === entry.State ? "selected" : ""}>${state}</option>`).join("")}
+      </select>
+      <label class="small muted">fade
+        <input type="number" data-wake-fade="${index}" min="0" max="120" style="width:4.5em"
+          value="${entry.FadeMinutes || 0}"> min</label>
+      <button class="flat small" data-wake-remove="${index}" aria-label="Remove">&#10005;</button>
+    </div>`).join("")}
+    ${duplicate ? `<div class="note bad">Two entries have the same time.</div>` : ""}
+    <div class="actions">
+      <button class="flat small" id="wakeAdd" ${wake.Schedule.length >= 8 ? "disabled" : ""}>Add a time</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Colours</h2>
+    <p class="small muted">Keep them dim: a few steps of 255 are bright enough in a dark room.</p>
+    ${WAKE_COLOURS.map(([key, text]) => {
+      const c = wake[key];
+      return `<div class="row">
+        <span class="swatch sm" style="background:rgb(${c.Red},${c.Green},${c.Blue})"></span>
+        <div class="grow small">${text}</div>
+        ${["Red", "Green", "Blue"].map((channel) => `<input type="number" min="0" max="255"
+          style="width:4.2em" data-wake-colour="${key}" data-channel="${channel}"
+          value="${c[channel]}" aria-label="${key} ${channel}">`).join("")}
+      </div>`;
+    }).join("")}
+  </div>
+
+  <div class="actions">
+    <button id="saveWake" ${wakeDirty() && !S.saving && !duplicate ? "" : "disabled"}>
+      ${S.saving ? "Saving…" : wakeDirty() ? "Save wake light" : "Saved"}</button>
+    ${wakeDirty() ? '<button class="flat" id="revertWake">Discard changes</button>' : ""}
+  </div>`;
+
+  const clamp = (value, max) => Math.min(max, Math.max(0, Math.round(Number(value) || 0)));
+  $("wakeLeds").onchange = (event) => { wake.Leds = clamp(event.target.value, strip); renderWake(); };
+  area.querySelectorAll("[data-wake-at]").forEach((input) => {
+    input.onchange = () => {
+      if (input.value) wake.Schedule[input.dataset.wakeAt].At = input.value;
+      sortWake();
+      renderWake();
+    };
+  });
+  area.querySelectorAll("[data-wake-state]").forEach((input) => {
+    input.onchange = () => { wake.Schedule[input.dataset.wakeState].State = input.value; renderWake(); };
+  });
+  area.querySelectorAll("[data-wake-fade]").forEach((input) => {
+    input.onchange = () => { wake.Schedule[input.dataset.wakeFade].FadeMinutes = clamp(input.value, 120); renderWake(); };
+  });
+  area.querySelectorAll("[data-wake-remove]").forEach((button) => {
+    button.onclick = () => { wake.Schedule.splice(Number(button.dataset.wakeRemove), 1); renderWake(); };
+  });
+  area.querySelectorAll("[data-wake-colour]").forEach((input) => {
+    input.onchange = () => { wake[input.dataset.wakeColour][input.dataset.channel] = clamp(input.value, 255); renderWake(); };
+  });
+  $("wakeAdd").onclick = () => {
+    let minutes = 12 * 60;
+    while (times.includes(asClock({ hours: Math.floor(minutes / 60) % 24, minutes: minutes % 60 }))) minutes += 30;
+    wake.Schedule.push({ At: asClock({ hours: Math.floor(minutes / 60) % 24, minutes: minutes % 60 }),
+      State: "orange", FadeMinutes: 0 });
+    sortWake();
+    renderWake();
+  };
+  $("saveWake").onclick = saveWake;
+  const revert = $("revertWake");
+  if (revert) revert.onclick = () => { S.wake = structuredClone(S.config.WakeLight); renderWake(); };
+}
+
+async function saveWake() {
+  S.saving = true;
+  renderWake();
+  try {
+    S.config = await api("/api/config", { method: "PUT", body: { WakeLight: S.wake } });
+    S.wake = structuredClone(S.config.WakeLight);
+    toast("Wake light saved");
+  } catch (error) {
+    if (error.message !== "locked") toast(error.message);
+  } finally {
+    S.saving = false;
+    renderWake();
+    setTimeout(poll, 1500);
+  }
+}
+
 // --- Settings --------------------------------------------------------------
 const GROUPS = [
   ["Identity and network", ["SensorID", "WiFiName", "WiFiPassword", "ServerAddress",
@@ -782,7 +919,7 @@ function renderSettings() {
       ${Object.keys(pendingConfig).length ? "Save changes" : "Saved"}</button>
     <button class="danger" id="restart">Restart device</button>
   </div>
-  <p class="small muted" style="margin-top:8px">Only the alarm, the button
+  <p class="small muted" style="margin-top:8px">Only the alarm, the wake light, the button
   presets and the display's mode, brightness and night hours take effect
   immediately. The device says whether a change needs a
   restart when you save it.</p>`;
@@ -831,6 +968,7 @@ async function saveConfig() {
     S.config = await api("/api/config", { method: "PUT", body });
     pendingConfig = {};
     S.alarm = structuredClone(S.config.SunriseSettings);
+    if (S.config.WakeLight) S.wake = structuredClone(S.config.WakeLight);
     toast(S.config.RestartRequired
       ? "Saved. Restart the device to apply it."
       : "Saved and applied.");
@@ -891,7 +1029,7 @@ async function poll() {
     // Re-render only the screens that show live state, and never while a
     // slider is mid-drag or an alarm edit is pending.
     if (S.tab === "light" && !lightInFlight) renderLight();
-    else if (S.tab === "alarm" && !alarmDirty()) renderAlarm();
+    else if (S.tab === "alarm" && !alarmDirty() && !wakeDirty()) renderAlarm();
   } catch (error) {
     if (error.message === "locked") render();
   }

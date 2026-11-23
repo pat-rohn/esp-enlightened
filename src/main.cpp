@@ -48,6 +48,7 @@ constexpr uint8_t kLEDOFF = 0x0;
 #include "leds_service.h"
 #include "mqtt_events.h"
 #include "sunrise_alarm.h"
+#include "wake_light_service.h"
 #endif
 #if HAS_OTA
 #include "ota_update.h"
@@ -78,6 +79,7 @@ std::unique_ptr<CLEDService> ledService;
 std::unique_ptr<webpage::CWebPage> webPage;
 #if HAS_LAMP
 std::unique_ptr<sunrise::CSunriseAlarm> sunriseAlarm;
+std::unique_ptr<CWakeLight> wakeLight;
 #endif
 std::unique_ptr<logging::CLogger> logger;
 #if ENABLE_DISPLAY
@@ -334,6 +336,8 @@ void configureDevice()
   // always created so alarm settings can be activated at runtime via config save
   sunriseAlarm = make_unique<sunrise::CSunriseAlarm>(ledStrip.get(), timeHelper.get());
   sunriseAlarm->applySettings(configman::getConfig().AlarmSettings);
+  wakeLight = make_unique<CWakeLight>(ledStrip.get(), timeHelper.get());
+  wakeLight->applySettings(configman::getConfig().WakeLight);
   if (configman::getConfig().AlarmSettings.IsActivated)
   {
     Serial.println("Sunrise Activated");
@@ -388,6 +392,7 @@ void configureDevice()
 #if HAS_LAMP
   webPage->setLEDService(ledService.get());
   webPage->setSunriseAlarm(sunriseAlarm.get());
+  webPage->setWakeLight(wakeLight.get());
 #endif
   webPage->setTriggerFlag(&runtimeCommands.restartTriggered);
   webPage->setButtonsPressed(&runtimeCommands.buttonPressed1, &runtimeCommands.buttonPressed2);
@@ -651,6 +656,10 @@ void checkWebpageTriggers()
     {
       sunriseAlarm->applySettings(configman::getConfig().AlarmSettings);
     }
+    if (wakeLight != nullptr)
+    {
+      wakeLight->applySettings(configman::getConfig().WakeLight);
+    }
 #endif
   }
   // A config saved together with the restart must reach flash first; while
@@ -831,6 +840,11 @@ void loop()
   // Note the armed-but-idle case still skips runModeAction(), as before: a
   // leftover animated mode must not play while waiting for the alarm.
 #if HAS_LAMP
+  // Before the sunrise may return: the wake light runs whoever owns the rest.
+  if (wakeLight != nullptr)
+  {
+    wakeLight->run();
+  }
   const bool sunriseOwnsStrip =
       sunriseAlarm != nullptr &&
       (configman::getConfig().AlarmSettings.IsActivated || sunriseAlarm->isRunning());

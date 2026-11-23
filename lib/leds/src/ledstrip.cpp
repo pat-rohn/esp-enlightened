@@ -50,7 +50,7 @@ void LedStrip::applyModeAndColor()
     {
         Serial.println("switch LEDs Off.");
         m_Pixels.clear();
-        m_Pixels.show();
+        show();
         m_Pixels.updateLength(m_NrOfPixels);
         break;
     }
@@ -101,7 +101,7 @@ void LedStrip::updateLEDs(bool allAtOnce, bool ignoreOnNothingChanged /*false*/)
         }
         if (!allAtOnce)
         {
-            m_Pixels.show();
+            show();
             delay(25);
         }
     }
@@ -115,7 +115,7 @@ void LedStrip::updateLEDs(bool allAtOnce, bool ignoreOnNothingChanged /*false*/)
         {
             if (!ignoreOnNothingChanged)
             {
-                m_Pixels.show();
+                show();
             }
             // skip sending when nothing changed
             // Serial.printf("skip show (%d,%d,%d)", m_OldCurrentColor.at(0), m_OldCurrentColor.at(1), m_OldCurrentColor.at(2));
@@ -126,7 +126,7 @@ void LedStrip::updateLEDs(bool allAtOnce, bool ignoreOnNothingChanged /*false*/)
             // Serial.printf("show: %d", int(m_CurrentColor.size()));
             m_OldCurrentColor = shown;
 
-            m_Pixels.show();
+            show();
         }
     }
 }
@@ -372,7 +372,7 @@ void LedStrip::showPixels()
     {
         m_Pixels.setPixelColor(i, m_Pixels.Color(m_PixelColors.pRed[i], m_PixelColors.pGreen[i], m_PixelColors.pBlue[i]));
     }
-    m_Pixels.show();
+    show();
 }
 
 void LedStrip::setCO2Color(double co2Val)
@@ -440,4 +440,41 @@ void LedStrip::setTemperatureColor(double temperature)
         red = 0;
     }
     setColor(red, green, blue);
+}
+
+void LedStrip::show()
+{
+    for (int i = m_NrOfPixels - m_OverlayCount; i < m_NrOfPixels; i++)
+    {
+        m_Pixels.setPixelColor(i, m_OverlayColor);
+    }
+    m_Pixels.show();
+}
+
+void LedStrip::setTailOverlay(int count, uint8_t red, uint8_t green, uint8_t blue)
+{
+    count = max(0, min(count, m_NrOfPixels));
+    const uint32_t color = m_Pixels.Color(red, green, blue);
+    if (count == m_OverlayCount && color == m_OverlayColor)
+    {
+        return;
+    }
+    const int previousCount = m_OverlayCount;
+    m_OverlayCount = count;
+    m_OverlayColor = color;
+    if (count < previousCount)
+    {
+        // Pixels handed back: a steady light redraws them now, an animation
+        // does on its next frame; until then they are dark.
+        if (m_LEDMode == LEDModes::on)
+        {
+            updateLEDs(true);
+            return;
+        }
+        for (int i = m_NrOfPixels - previousCount; i < m_NrOfPixels - count; i++)
+        {
+            m_Pixels.setPixelColor(i, 0);
+        }
+    }
+    show();
 }
