@@ -69,8 +69,10 @@ How it turned out, where it differs from the plan above:
   long enough for a watchdog. Changed: the handler only sets a flag, discovery
   goes through an outbox at 3 messages per loop pass, and no health report is
   sent there. The live test sends the birth message only with
-  `TEST_HA_ONLINE=1`. Not tested on flamelight since, by request. Open: report
-  the reset reason (e.g. in the boot log line) to find out next time.
+  `TEST_HA_ONLINE=1`. Not tested on flamelight since, by request. The boot
+  log line (`IoT Device setup: ...`) now ends with `- Reset: <reason>`
+  (power on, software restart, panic, task watchdog, brownout, ...), so the
+  next unexpected restart shows its cause in go-iotedge's log.
 - Flash: the Feather with `ENABLE_DISPLAY` was already at 98.6 % and now
   needs 101 %. AnnaLight has no display and is built without it
   (`annalight_ota` in the local `platformio.ini`, 95 %); the Feather example

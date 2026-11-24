@@ -690,6 +690,7 @@ void setup()
   initMsg += getChipInfo();
   initMsg += " - FW: " + getFirmwareVersion();
   initMsg += " - IP: " + wifiLink.ip().toString();
+  initMsg += " - Reset: " + getResetReason();
   if (hasSensors)
   {
     initMsg += " - Sensors: " + sensor::getDescription();
