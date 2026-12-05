@@ -19,7 +19,7 @@ build — PlatformIO downloads all `lib_deps` automatically.
 | Sensor colour on the strip (CO2 or temperature) | yes | yes |
 | Lamp: light control, presets, buttons, sunrise alarm, wake light, Home Assistant control | yes | no |
 | OTA | yes | no (does not fit, see below) |
-| Display (MOD-LCD2.8RTP, `ENABLE_DISPLAY=1`) | yes | no |
+| Display (MOD-LCD2.8RTP, `ENABLE_DISPLAY=1`) | yes (off by default on the older ESP32, see below) | no |
 
 `GET /api/status` lists what a build has in `Features` (`sensors`, `leds`,
 `lamp`, `alarm`, `ota`, `display`). On a build without the lamp, `/api/led`,
@@ -173,15 +173,20 @@ platform. A wrong token fails with `Authentication Failed`.
 
 
 ## Display (Olimex MOD-LCD2.8RTP)
-ESP32 builds with `-D ENABLE_DISPLAY=1` (the `featheresp32` and ESP32-S3 example envs)
-drive a [MOD-LCD2.8RTP](https://github.com/OLIMEX/MOD-LCD2.8RTP) 2.8" touch screen on
+ESP32 builds with `-D ENABLE_DISPLAY=1` (the ESP32-S3 example envs) drive a
+[MOD-LCD2.8RTP](https://github.com/OLIMEX/MOD-LCD2.8RTP) 2.8" touch screen on
 its UEXT connector. It shows a clock with the next alarm, the device's own sensor values,
 or both in turn. With a sensor, the clock also shows up to three readings in a line at
 the bottom (greyed out when they are stale). During the sunrise it brightens along with the LEDs, and a touch stops
 the alarm. Only Rev B, with the AR1021 touch controller, is supported.
 
-Set `DisplayType` to 1 and the pins in the settings. Wiring for the `featheresp32` env
-(Adafruit HUZZAH32 Feather, whose silkscreen names pins by function):
+The display is off by default on the older chips: with it, the image no longer fits
+the 1.25 MB app partition of a 4 MB ESP32 such as the Feather. To use one there, add
+`-D ENABLE_DISPLAY=1` and `board_build.partitions = min_spiffs.csv` to the env and
+flash it once over USB (the new partition layout erases the stored config).
+
+Set `DisplayType` to 1 and the pins in the settings. Wiring for a Feather
+(Adafruit HUZZAH32, whose silkscreen names pins by function):
 
 | UEXT | 1 | 2 | 3 | 5 | 6 | 7 | 8 | 9 | 10 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
