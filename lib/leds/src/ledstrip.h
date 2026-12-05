@@ -138,6 +138,7 @@ private:
     int colorfulMode();
     void campfireMode();
     void pulseMode();
+    void blinkStep(unsigned long currentTime);
     void sunriseMode();
     void showPixels();
 
@@ -159,6 +160,8 @@ private:
     int m_NrOfPixels;
     bool m_UseAllLEDs;
     PixelColors m_PixelColors;
+    bool m_BlinkAlarm = false;
+    bool m_BlinkLit = false;
     int m_OverlayCount = 0;
     uint32_t m_OverlayColor = 0;
 
