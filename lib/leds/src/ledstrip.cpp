@@ -156,6 +156,14 @@ void LedStrip::pulseMode()
     unsigned long currentTime = millis();
     if (timing::deadlineReached(currentTime, m_PulseMode.NextUpdateTime))
     {
+        // Only for the sensor's own colour: a pulse someone else asked for
+        // must not blink because the last CO2 reading was high.
+        if (m_BlinkAlarm && m_Owner == LEDOwner::sensor)
+        {
+            blinkStep(currentTime);
+            return;
+        }
+
         m_PulseMode.NextUpdateTime = currentTime + m_PulseMode.UpdateInterval;
         if (m_PulseMode.IsIncreasing)
         {
@@ -177,6 +185,25 @@ void LedStrip::pulseMode()
         }
 
         updateLEDs(true, true);
+    }
+}
+
+void LedStrip::blinkStep(unsigned long currentTime)
+{
+    m_PulseMode.NextUpdateTime = currentTime + 500;
+    m_BlinkLit = !m_BlinkLit;
+    // The dark half clears the pixels and leaves m_Factor alone, so whoever
+    // takes the strip over does not inherit a brightness of zero.
+    m_Factor = m_PulseMode.UpperLimit;
+    if (m_BlinkLit)
+    {
+        updateLEDs(true, true);
+    }
+    else
+    {
+        m_Pixels.clear();
+        m_OldCurrentColor = std::array<uint8_t, 3>{0, 0, 0};
+        show();
     }
 }
 
@@ -377,9 +404,9 @@ void LedStrip::showPixels()
 
 void LedStrip::setCO2Color(double co2Val)
 {
-    // good: 0-800 (white to yellow)
+    // good: 400-800 (white to yellow)
     // medium: 800-1000 (yellow to red)
-    // bad:1000:1800 (red to dark)
+    // bad: above 1000 (blinking red)
     double blue = (1.0 - (co2Val - 400) / 400) * 100.0;
     if (blue > 100.0)
     {
@@ -389,7 +416,7 @@ void LedStrip::setCO2Color(double co2Val)
     {
         blue = 0;
     }
-    double green = (1.0 - (co2Val - 800) / 600) * 100.0;
+    double green = (1.0 - (co2Val - 800) / 200) * 100.0;
     if (green > 100.0)
     {
         green = 100;
@@ -398,16 +425,8 @@ void LedStrip::setCO2Color(double co2Val)
     {
         green = 0;
     }
-    double red = (1.0 - (co2Val - 1400) / 1000) * 100.0;
-    if (red > 100.0)
-    {
-        red = 100;
-    }
-    if (red < 0)
-    {
-        red = 0;
-    }
-    setColor(red, green, blue);
+    m_BlinkAlarm = co2Val > 1000;
+    setColor(100, green, blue);
 }
 
 void LedStrip::setTemperatureColor(double temperature)
@@ -439,6 +458,7 @@ void LedStrip::setTemperatureColor(double temperature)
     {
         red = 0;
     }
+    m_BlinkAlarm = false;
     setColor(red, green, blue);
 }
 
