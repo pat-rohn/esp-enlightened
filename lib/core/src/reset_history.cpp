@@ -120,7 +120,7 @@ namespace reset_history
 {
     void begin() {}
     void report(const Sender &) {}
-    String currentReason() { return String(); }
+    String currentReason() { return ESP.getResetReason(); }
     void print(Print &out) { out.println("reset log: not supported on this chip"); }
     void clear() {}
 }

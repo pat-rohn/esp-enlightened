@@ -7,7 +7,8 @@
 // Why the device restarted, for the last boots (see domain/reset_log.h).
 // On ESP32 the log lives in NVS, so a reset while offline (a loose power
 // plug, a brownout) is still reported once the device is online again.
-// ESP8266 has no NVS here: begin() and report() do nothing there.
+// ESP8266 has no NVS here: begin() and report() do nothing there, only
+// currentReason() works.
 namespace reset_history
 {
     // Sends one log line; true when the server took it.
@@ -20,7 +21,7 @@ namespace reset_history
     // yet, oldest first. Waits after a failed send before trying again.
     void report(const Sender &send);
 
-    // Reason of this boot, e.g. "brownout"; empty on ESP8266.
+    // Reason of this boot, e.g. "brownout" (ESP8266: the core's own text).
     String currentReason();
 
     // For the serial console: one line per boot, newest last.
