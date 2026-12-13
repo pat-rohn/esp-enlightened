@@ -55,7 +55,13 @@ hardware-free parts of `core`, `uplink` and `display` directly.
 - To stay connected (on Android) configure static IP (e.g. 192.168.4.5/24 - 255.255.255.0) and use DNS1 0.0.0.0
 - Device will reboot
 - Without network: over USB serial (115200 baud), `config` prints the configuration,
-  `config {"Key":value}` changes it (validated like `PUT /api/config`) and `restart` restarts
+  `config {"Key":value}` changes it (validated like `PUT /api/config`) and `restart` restarts.
+  `resets` lists the reset reason of the last 16 boots (power-on, brownout, watchdog, crash...)
+  and `resets clear` empties that list
+- Reset log (ESP32): each boot's reset reason is stored in NVS and sent to the server as a log
+  entry (`POST /api/log`, "Reset #12: brownout"; brownouts are warnings, crashes and watchdogs
+  errors). Resets while offline are sent once the device is online again, so a loose power plug
+  shows up after the fact. An EN-pin reset looks like a power-on to the chip
 
 ## Device Web Page
 The device serves a control page at `/`: **Light**, **Alarm** and **Settings**

@@ -22,7 +22,8 @@ namespace logging
         CLogger(const String& timeseriesAddress, const String& deviceID);
         virtual ~CLogger(){};
 
-        void logMessage(const String &msg, Level level = Level::Info);
+        // True when the server stored it; false offline or on failure.
+        bool logMessage(const String &msg, Level level = Level::Info);
         // Sent as "Authorization: Bearer" with every request; empty sends none.
         void setIngestToken(const String &token) { m_IngestToken = token; }
 

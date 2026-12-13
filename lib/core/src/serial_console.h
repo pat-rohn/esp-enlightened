@@ -9,6 +9,8 @@
 //
 //   config          print the configuration (secrets redacted)
 //   config {...}    merge a JSON object, validated like PUT /api/config
+//   resets          print the reset log (reason of the last boots)
+//   resets clear    empty the reset log
 //   restart         restart the device
 //
 // Serial means physical access, so there is no token check.

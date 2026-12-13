@@ -7,6 +7,7 @@
 #include "build_features.h"
 #include "logging.h"
 #include "chip_info.h"
+#include "reset_history.h"
 #include "version.h"
 
 bool ledState = false;
@@ -490,6 +491,7 @@ void setup()
 {
   Serial.begin(115200);
   Serial.println("setup");
+  reset_history::begin();
   randomSeed(micros() ^ ESP.getFreeHeap());
 #ifdef ESP32
   bootID = String(static_cast<uint32_t>(ESP.getEfuseMac()), HEX);
@@ -779,6 +781,10 @@ void loop()
     logger->m_IsOnline = wifiLink.connected();
     if (logger->m_IsOnline)
     {
+      // Resets while offline (brownouts, a loose plug) are sent once online.
+      reset_history::report([](const String &text, int level) {
+        return logger->logMessage(text, static_cast<logging::Level>(level));
+      });
       // connect() is true only for a new connection, and waits between
       // failed attempts, so an absent broker costs nothing here.
       if (mqtt->connect())

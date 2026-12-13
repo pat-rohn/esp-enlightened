@@ -1,6 +1,7 @@
 #include "serial_console.h"
 
 #include "configman.h"
+#include "reset_history.h"
 
 namespace serial_console
 {
@@ -33,6 +34,17 @@ namespace serial_console
                               restartRequired ? ", send 'restart' to apply it" : " and applied");
                 return;
             }
+            if (command == "resets")
+            {
+                reset_history::print(Serial);
+                return;
+            }
+            if (command == "resets clear")
+            {
+                reset_history::clear();
+                Serial.println("reset log cleared");
+                return;
+            }
             if (command == "restart")
             {
                 Serial.println("restarting");
@@ -44,7 +56,7 @@ namespace serial_console
             }
             if (command.length() > 0)
             {
-                Serial.println("commands: config | config {json} | restart");
+                Serial.println("commands: config | config {json} | resets | resets clear | restart");
             }
         }
     }
