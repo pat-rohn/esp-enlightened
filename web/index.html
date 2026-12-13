@@ -759,6 +759,29 @@ function sortWake() {
   S.wake.Schedule.sort((a, b) => (a.At < b.At ? -1 : a.At > b.At ? 1 : 0));
 }
 
+function wakeHasDuplicate() {
+  const times = S.wake.Schedule.map((entry) => entry.At);
+  return times.some((time, index) => times.indexOf(time) !== index);
+}
+
+// Only the parts that depend on the values: rewriting the inputs while one
+// has focus would drop the focus (and a half-typed time) under the user.
+function renderWakeActions() {
+  const actions = $("wakeActions");
+  if (!actions || !S.wake) return;
+  const duplicate = wakeHasDuplicate();
+  $("wakeDuplicate").innerHTML = duplicate
+    ? `<div class="note bad">Two entries have the same time.</div>` : "";
+  $("wakeAdd").disabled = S.wake.Schedule.length >= 8;
+  actions.innerHTML = `
+    <button id="saveWake" ${wakeDirty() && !S.saving && !duplicate ? "" : "disabled"}>
+      ${S.saving ? "Saving…" : wakeDirty() ? "Save wake light" : "Saved"}</button>
+    ${wakeDirty() ? '<button class="flat" id="revertWake">Discard changes</button>' : ""}`;
+  $("saveWake").onclick = saveWake;
+  const revert = $("revertWake");
+  if (revert) revert.onclick = () => { S.wake = structuredClone(S.config.WakeLight); renderWake(); };
+}
+
 function renderWake() {
   const area = $("wakeArea");
   if (!area) return;
@@ -766,8 +789,6 @@ function renderWake() {
   const wake = S.wake;
   const live = (S.status && S.status.WakeLight) || null;
   const strip = S.config.NumberOfLEDs > 0 ? S.config.NumberOfLEDs : 0;
-  const times = wake.Schedule.map((entry) => entry.At);
-  const duplicate = times.some((time, index) => times.indexOf(time) !== index);
   let summary = live ? WAKE_STATUS[live.State] || live.State : "";
   if (live && live.Fading) summary += ", fading to the next colour";
 
@@ -785,7 +806,7 @@ function renderWake() {
   <div class="card">
     <h2>Schedule</h2>
     <p class="small muted">Every day, from each time on. The fade ends at that time,
-      so the full colour means what it says.</p>
+      so the full colour means what it says. Sorted by time when saved.</p>
     ${wake.Schedule.map((entry, index) => `<div class="row">
       <input type="time" data-wake-at="${index}" value="${esc(entry.At)}" aria-label="From">
       <select data-wake-state="${index}" aria-label="Colour">
@@ -796,9 +817,9 @@ function renderWake() {
           value="${entry.FadeMinutes || 0}"> min</label>
       <button class="flat small" data-wake-remove="${index}" aria-label="Remove">&#10005;</button>
     </div>`).join("")}
-    ${duplicate ? `<div class="note bad">Two entries have the same time.</div>` : ""}
+    <div id="wakeDuplicate"></div>
     <div class="actions">
-      <button class="flat small" id="wakeAdd" ${wake.Schedule.length >= 8 ? "disabled" : ""}>Add a time</button>
+      <button class="flat small" id="wakeAdd">Add a time</button>
     </div>
   </div>
 
@@ -808,7 +829,7 @@ function renderWake() {
     ${WAKE_COLOURS.map(([key, text]) => {
       const c = wake[key];
       return `<div class="row">
-        <span class="swatch sm" style="background:rgb(${c.Red},${c.Green},${c.Blue})"></span>
+        <span class="swatch sm" data-wake-swatch="${key}" style="background:rgb(${c.Red},${c.Green},${c.Blue})"></span>
         <div class="grow small">${text}</div>
         ${["Red", "Green", "Blue"].map((channel) => `<input type="number" min="0" max="255"
           style="width:4.2em" data-wake-colour="${key}" data-channel="${channel}"
@@ -817,47 +838,54 @@ function renderWake() {
     }).join("")}
   </div>
 
-  <div class="actions">
-    <button id="saveWake" ${wakeDirty() && !S.saving && !duplicate ? "" : "disabled"}>
-      ${S.saving ? "Saving…" : wakeDirty() ? "Save wake light" : "Saved"}</button>
-    ${wakeDirty() ? '<button class="flat" id="revertWake">Discard changes</button>' : ""}
-  </div>`;
+  <div class="actions" id="wakeActions"></div>`;
 
   const clamp = (value, max) => Math.min(max, Math.max(0, Math.round(Number(value) || 0)));
-  $("wakeLeds").onchange = (event) => { wake.Leds = clamp(event.target.value, strip); renderWake(); };
+  // Field edits change the working copy and refresh only the actions: the
+  // rows stay where they are (no sorting while typing) and keep the focus.
+  $("wakeLeds").oninput = (event) => { wake.Leds = clamp(event.target.value, strip); renderWakeActions(); };
   area.querySelectorAll("[data-wake-at]").forEach((input) => {
-    input.onchange = () => {
+    input.oninput = () => {
       if (input.value) wake.Schedule[input.dataset.wakeAt].At = input.value;
-      sortWake();
-      renderWake();
+      renderWakeActions();
     };
   });
   area.querySelectorAll("[data-wake-state]").forEach((input) => {
-    input.onchange = () => { wake.Schedule[input.dataset.wakeState].State = input.value; renderWake(); };
+    input.onchange = () => { wake.Schedule[input.dataset.wakeState].State = input.value; renderWakeActions(); };
   });
   area.querySelectorAll("[data-wake-fade]").forEach((input) => {
-    input.onchange = () => { wake.Schedule[input.dataset.wakeFade].FadeMinutes = clamp(input.value, 120); renderWake(); };
+    input.oninput = () => { wake.Schedule[input.dataset.wakeFade].FadeMinutes = clamp(input.value, 120); renderWakeActions(); };
   });
   area.querySelectorAll("[data-wake-remove]").forEach((button) => {
     button.onclick = () => { wake.Schedule.splice(Number(button.dataset.wakeRemove), 1); renderWake(); };
   });
   area.querySelectorAll("[data-wake-colour]").forEach((input) => {
-    input.onchange = () => { wake[input.dataset.wakeColour][input.dataset.channel] = clamp(input.value, 255); renderWake(); };
+    input.oninput = () => {
+      const colour = wake[input.dataset.wakeColour];
+      colour[input.dataset.channel] = clamp(input.value, 255);
+      area.querySelector(`[data-wake-swatch="${input.dataset.wakeColour}"]`).style.background =
+        `rgb(${colour.Red},${colour.Green},${colour.Blue})`;
+      renderWakeActions();
+    };
   });
+  // A new row goes to the end, 30 minutes after the last one, and gets the
+  // focus, so it is clear which row was added.
   $("wakeAdd").onclick = () => {
-    let minutes = 12 * 60;
-    while (times.includes(asClock({ hours: Math.floor(minutes / 60) % 24, minutes: minutes % 60 }))) minutes += 30;
-    wake.Schedule.push({ At: asClock({ hours: Math.floor(minutes / 60) % 24, minutes: minutes % 60 }),
-      State: "orange", FadeMinutes: 0 });
-    sortWake();
+    const times = wake.Schedule.map((entry) => entry.At);
+    const last = wake.Schedule.length ? wake.Schedule[wake.Schedule.length - 1].At : "06:30";
+    let minutes = Number(last.slice(0, 2)) * 60 + Number(last.slice(3, 5)) + 30;
+    const clock = (m) => asClock({ hours: Math.floor(m / 60) % 24, minutes: m % 60 });
+    while (times.includes(clock(minutes))) minutes += 30;
+    wake.Schedule.push({ At: clock(minutes), State: "orange", FadeMinutes: 0 });
     renderWake();
+    const added = area.querySelector(`[data-wake-at="${wake.Schedule.length - 1}"]`);
+    if (added) added.focus();
   };
-  $("saveWake").onclick = saveWake;
-  const revert = $("revertWake");
-  if (revert) revert.onclick = () => { S.wake = structuredClone(S.config.WakeLight); renderWake(); };
+  renderWakeActions();
 }
 
 async function saveWake() {
+  sortWake();
   S.saving = true;
   renderWake();
   try {
@@ -1021,6 +1049,13 @@ function route() {
 // Paused while the tab is hidden: this is a microcontroller, and a page left
 // open in a background tab should not keep it busy.
 let pollTimer;
+// A field with focus is being edited even before its value changes; a
+// re-render would replace it and drop the focus.
+function editingField() {
+  const el = document.activeElement;
+  return !!el && el !== document.body && ["INPUT", "SELECT", "TEXTAREA"].includes(el.tagName);
+}
+
 async function poll() {
   if (document.hidden || S.locked) return;
   try {
@@ -1029,7 +1064,7 @@ async function poll() {
     // Re-render only the screens that show live state, and never while a
     // slider is mid-drag or an alarm edit is pending.
     if (S.tab === "light" && !lightInFlight) renderLight();
-    else if (S.tab === "alarm" && !alarmDirty() && !wakeDirty()) renderAlarm();
+    else if (S.tab === "alarm" && !alarmDirty() && !wakeDirty() && !editingField()) renderAlarm();
   } catch (error) {
     if (error.message === "locked") render();
   }
