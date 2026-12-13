@@ -462,6 +462,26 @@ namespace sensor
     }
 
 #if USE_ALL_SENSORS
+    // Raw BME280 registers, printed when a read fails: ctrl_hum (F2),
+    // status (F3), ctrl_meas (F4, low 2 bits = mode: 0 sleep, 3 normal),
+    // config (F5) and the data F7..FE (0x80000 = measurement skipped).
+    static void printBME280Registers(uint8_t address)
+    {
+        Serial.printf("BME280 registers at 0x%02X:", address);
+        MyWire.beginTransmission(address);
+        MyWire.write(0xF2);
+        if (MyWire.endTransmission(false) != 0 || MyWire.requestFrom(address, (uint8_t)13) != 13)
+        {
+            Serial.println(" read failed");
+            return;
+        }
+        for (uint8_t reg = 0xF2; reg <= 0xFE; reg++)
+        {
+            Serial.printf(" %02X=%02X", reg, MyWire.read());
+        }
+        Serial.println();
+    }
+
     std::array<SensorData, 3> getBME280()
     {
         std::array<SensorData, 3> sensorData;
@@ -471,7 +491,9 @@ namespace sensor
 
         if (isnan(temperature) || isnan(pressure) || isnan(humidity))
         {
-            Serial.println("Couldn't read value from BME280");
+            Serial.printf("Couldn't read value from BME280 (T=%.2f P=%.2f H=%.2f)\n",
+                          temperature, pressure, humidity);
+            printBME280Registers(0x76);
             return sensorData;
         }
 
