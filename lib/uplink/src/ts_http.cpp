@@ -14,6 +14,11 @@ namespace ts_http
 
     void CTimeseriesHttp::newValue(const String &name, const double &value)
     {
+        if (m_Offline)
+        {
+            keepOffline(name, value);
+            return;
+        }
         if (m_Data.find(name) == m_Data.end())
         {
             m_Data.insert(std::pair<String, CTimeseriesData>(name, CTimeseriesData(name)));
@@ -23,6 +28,12 @@ namespace ts_http
 
     bool CTimeseriesHttp::sendData()
     {
+        if (m_Offline && m_Data.empty())
+        {
+            // Back online once sendBacklog() got everything through.
+            m_Offline = !m_Backlog.empty();
+            return !m_Offline;
+        }
         std::vector<ingest::Series> series;
         for (auto const &ts : m_Data)
         {
@@ -39,8 +50,10 @@ namespace ts_http
         if (postData(body, "/timeseries/save"))
         {
             m_Data.clear();
+            m_Offline = false;
             return true;
         }
+        m_Offline = true;
         return false;
     }
 }

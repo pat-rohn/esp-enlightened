@@ -919,6 +919,11 @@ void loop()
       // Measuring and the LEDs go on without a clock; only the upload
       // waits for it (see measureAndSendSensorData()).
       timeHelper->startSync();
+      // Readings kept while the server was out of reach (Wi-Fi off at night).
+      if (timeSeries != nullptr)
+      {
+        timeSeries->sendBacklog();
+      }
     }
     static bool timeSetLogged = false;
     if (!timeSetLogged && timeHelper->isTimeSet())

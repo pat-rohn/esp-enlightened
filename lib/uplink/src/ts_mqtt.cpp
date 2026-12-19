@@ -34,10 +34,11 @@ namespace ts_mqtt
     {
         Serial.printf("MQTT add value: %s\n", name.c_str());
         String topic = m_Topic + name + "/data";
-        if (!m_Client->connected())
+        if (!m_Client->connected() || WiFi.status() != WL_CONNECTED)
         {
             Serial.println("MQTT: Not connected");
             m_DiscoveredMetrics.clear();
+            keepOffline(name, value);
             return;
         }
         String val = convertValue(value);

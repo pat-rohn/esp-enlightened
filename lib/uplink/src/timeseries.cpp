@@ -27,6 +27,49 @@ namespace timeseries
         return postData(ingest::encodeHealth(health), "/monitoring/health");
     }
 
+    namespace
+    {
+        constexpr size_t kBacklogBatch = 60;                // readings per POST, ~4 KB body
+        constexpr unsigned long kBacklogEveryMs = 2000;
+        constexpr unsigned long kBacklogRetryMs = 60000;
+    }
+
+    void CTimeseries::keepOffline(const String &name, double value)
+    {
+        if (!m_TimeHelper->isTimeSet())
+        {
+            return;
+        }
+        if (m_Backlog.add(name, value, static_cast<uint32_t>(time(nullptr))))
+        {
+            Serial.printf("Offline: %u readings kept (%u dropped)\n", static_cast<unsigned>(m_Backlog.size()),
+                          static_cast<unsigned>(m_Backlog.dropped()));
+        }
+    }
+
+    void CTimeseries::sendBacklog()
+    {
+        if (m_Backlog.empty())
+        {
+            return;
+        }
+        const unsigned long now = millis();
+        if (now - m_LastBacklogSendMs < (m_BacklogSent ? kBacklogEveryMs : kBacklogRetryMs))
+        {
+            return;
+        }
+        m_LastBacklogSendMs = now;
+        const size_t count = m_Backlog.size() < kBacklogBatch ? m_Backlog.size() : kBacklogBatch;
+        m_BacklogSent = postData(m_Backlog.uploadBody(count), "/timeseries/save");
+        if (!m_BacklogSent)
+        {
+            return;
+        }
+        m_Backlog.drop(count);
+        Serial.printf("Backlog: sent %u, %u left\n", static_cast<unsigned>(count),
+                      static_cast<unsigned>(m_Backlog.size()));
+    }
+
     bool CTimeseries::postData(const String &root, const String &url)
     {
         return uplink::postJson(m_ServerAddress + url, root, m_IngestToken);

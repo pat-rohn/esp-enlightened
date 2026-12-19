@@ -21,6 +21,11 @@ namespace ts_http
         void newValue(const String &name, const double &value) override;
         bool sendData() override;
 
+    private:
+        // The last upload failed: new readings go to the backlog, which
+        // holds more and is sent by sendBacklog() once the server is back.
+        bool m_Offline = false;
+
     };
 
 }
