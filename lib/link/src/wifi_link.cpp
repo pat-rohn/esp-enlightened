@@ -61,6 +61,10 @@ namespace wifi_link
 #endif
 #ifdef ESP32
         WiFi.setHostname(hostname.c_str());
+        // The default fast scan joins the first access point with this name,
+        // not the strongest. Must be set before WiFi.begin().
+        WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
+        WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
 #endif
 
         WiFi.begin(ssid.c_str(), password.c_str());
@@ -98,6 +102,7 @@ namespace wifi_link
         m_Retry.succeed();
         Serial.print("\nConnected to WiFi network with IP Address: ");
         Serial.println(WiFi.localIP());
+        Serial.printf("WiFi access point: %s, %d dBm\n", WiFi.BSSIDstr().c_str(), static_cast<int>(WiFi.RSSI()));
         if (!m_MdnsStarted)
         {
             startMdns(m_Hostname);
